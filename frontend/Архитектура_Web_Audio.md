@@ -12,7 +12,7 @@
 >
 > const procNode = new AudioWorkletNode(audioCtx, 'processor');
 >
-> source.connect(procNode).connect(audioCtx.destination);
+> source.connect(procNode); // для анализа НЕ подключать микрофон к destination: будет обратная связь микрофон → колонки
 
 Такая схема минимизирует задержку захвата и обработки. Код processor.js обрабатывает данные в методе process(inputs, outputs). Не выполняем в нём тяжёлые операции, а, при необходимости (например, большой FFT или ML-вычисления), передавать массивы в AudioWorkletNode→MessagePort в WebWorker или использовать WASM-модули.
 
@@ -58,9 +58,9 @@ CREPE — нейросетевая модель (CNN) для монофонич�
 
 - **WebAssembly SIMD:** Поддерживается в **всеми современными движками**: Chrome/Edge (91+), Firefox (89+), Safari (16.4+) и др. Позволяет ускорить численные вычисления.
 
-- **WebGPU:** На момент 2026 года WebGPU стабильно включён в **Chrome/Edge (113+) и Opera (99+)**. В **Firefox** и **Safari** пока требует флага или находится в стадии тестирования. Если WebGPU недоступен, можно использовать WebGL/WebGL2 с onnxruntime-web или TensorFlow.js.
+- **WebGPU:** На конец 2026 года WebGPU доступен в **Chrome/Edge (113+) и Opera (99+)**, в **Safari 26+** (macOS, iOS, iPadOS) и в **Firefox** (141+ на Windows, 145+ на macOS с ARM64); Linux, Android в Firefox и Mac на Intel — в работе, поэтому нужен fallback. Если WebGPU недоступен, можно использовать WebGL/WebGL2 с onnxruntime-web или TensorFlow.js.
 
-- **Cross-Origin Isolation (COOP/COEP):** Для таких функций, как SharedArrayBuffer, WebAssembly Threads или WebGPU (в ряде реализаций), требуется включить изоляцию. Для этого сервер должен отдавать заголовки:
+- **Cross-Origin Isolation (COOP/COEP):** Для таких функций, как SharedArrayBuffer и WebAssembly Threads, требуется включить изоляцию (для самого WebGPU изоляция не требуется). Для этого сервер должен отдавать заголовки:
 
 > Cross-Origin-Opener-Policy: same-origin
 >
@@ -93,13 +93,13 @@ CREPE — нейросетевая модель (CNN) для монофонич�
 | **AudioBufferSourceNode.playbackRate** (PitchShift) | Да | Да | Да | Меняет тон вместе со скоростью |
 | **SharedArrayBuffer/WASM Threads** | Да (с 92, с COOP/COEP) | Да (с 79, с COOP/COEP) | Да (с 15.2, с COOP/COEP) | Требует COOP/COEP |
 | **WebAssembly SIMD** | Да (91+) | Да (89+) | Да (16.4+) | Поддерживается в Release |
-| **WebGPU** | Да (113+) | Частично (флаг) | Частично (TP) | Chrome/Edge stable |
+| **WebGPU** | Да (113+) | Частично (141+ Windows, 145+ macOS ARM64) | Да (26+) | Не на всех платформах; нужен fallback на WASM/WebGL |
 | **WebAudio Tune (встроенный)** | Нет (нужно DSP) | Нет | Нет | Только сторонние DSP |
 | **CrossOriginIsolated** | Да, при COOP/COEP | Да, при COOP/COEP | Да, при COOP/COEP | Без этого SAB=отключён |
 
 ## План прототипирования
 
-1.  **Базовый поток:** Написать страницу, которая запрашивает микрофон, создаёт AudioContext({latencyHint:'interactive'}) и соединяет MediaStreamAudioSourceNode → AudioWorkletNode → AudioContext.destination. Измерить базовую задержку (например, по context.baseLatency или таймером).
+1.  **Базовый поток:** Написать страницу, которая запрашивает микрофон, создаёт AudioContext({latencyHint:'interactive'}) и соединяет MediaStreamAudioSourceNode → AudioWorkletNode (без вывода микрофона на destination, чтобы не получить обратную связь; при необходимости — через GainNode с нулевым усилением). Измерить базовую задержку (например, по context.baseLatency или таймером).
 
 2.  **Интеграция библиотеки анализа:** Подключить aubio.js и/или Essentia.js. В AudioWorkletProcessor или WebWorker реализовать простой извлекатель признаков — например, оценку высоты тона каждые 10–50 мс. Оценить время выполнения (performance.now()) на различных браузерах. Проверить точность: подать на вход эталонный сигнал (звуковой сигнал с известной частотой) и сравнить результат (рассчитать погрешность в центах или Гц).
 
