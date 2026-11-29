@@ -2,7 +2,7 @@
 
 > Проверка выполнена по текущему содержимому ветки `main` на момент аудита. Это архитектурное ревью документации, а не проверка фактического поведения уже запущенного кода.
 >
-> Scope MVP, подтверждённый владельцем проекта: email/password authentication; без OAuth, подписок, тарифов и платежей. Дополнительно зафиксированы: YouTube — post-MVP; форматы MP3/WAV; Job 1 : 0..1 Tab; уведомления SSE; Python task runtime Celery + RabbitMQ.
+> Scope MVP, подтверждённый владельцем проекта: email/password authentication; без OAuth, подписок, тарифов и платежей. Дополнительно зафиксированы: YouTube — post-MVP; форматы MP3/WAV; Job 1 : 0..1 Tab; уведомления SSE; Python task runtime Celery + RabbitMQ; объектное хранилище — MinIO (S3-compatible API).
 
 ## 1. Критические противоречия scope
 
@@ -143,7 +143,7 @@
 5. **Tab contract:** Job 1:0..1 Tab; остаётся утвердить и версифицировать схему данных Tab.
 6. **Training contract:** определить, какие результаты frontend сохраняет в Go.
 7. **Notifications:** SSE выбран; остаётся определить формат событий, heartbeat и поведение reconnect/Last-Event-ID.
-8. **Security:** описать refresh-token rotation, email verification, password reset, ownership и private S3 access; SSRF-защита понадобится при возврате URL ingestion в scope.
+8. **Security:** описать refresh-token rotation, email verification, password reset, ownership и private MinIO bucket access; SSRF-защита понадобится при возврате URL ingestion в scope.
 
 ## 6. Что уже учтено в новой архитектуре Go MVP
 
