@@ -2,7 +2,7 @@
 
 > Проверка выполнена по текущему содержимому ветки `main` на момент аудита. Это архитектурное ревью документации, а не проверка фактического поведения уже запущенного кода.
 >
-> Scope MVP, подтверждённый владельцем проекта: email/password authentication; без OAuth, подписок, тарифов и платежей.
+> Scope MVP, подтверждённый владельцем проекта: email/password authentication; без OAuth, подписок, тарифов и платежей. Дополнительно зафиксированы: YouTube — post-MVP; форматы MP3/WAV; Job 1 : 0..1 Tab; уведомления SSE; Python task runtime Celery + RabbitMQ; объектное хранилище — MinIO (S3-compatible API).
 
 ## 1. Критические противоречия scope
 
@@ -54,7 +54,7 @@
 
 **Почему это проблема:** список очередей сам по себе не определяет протокол, ack/nack, retry, routing keys, DLQ и формат сообщений. Flower в других заметках подразумевает Celery, но Celery явно не зафиксирован как выбранная технология.
 
-**Решение:** выбрать один механизм (например, Celery + RabbitMQ либо собственные consumers) и описать его. Зафиксировать exchange, routing keys, очереди, retry/DLQ, ack semantics, версии payload и correlation/job IDs.
+**Решение для MVP (зафиксировано):** Python runtime — Celery, RabbitMQ — broker. В техническом контракте остаётся описать exchange/routing keys, имена очередей, retry/DLQ, ack semantics, версии payload и correlation/job IDs. Celery result backend не должен становиться источником истины бизнес-состояния Job: им остаётся PostgreSQL под управлением Go.
 
 ### 2.4 URL ingestion и SSRF-защита описаны неполно
 
@@ -73,7 +73,7 @@
 - `Основные фичи/Генерация табулатур.md`: YouTube указан как бонусная функция.
 - `backend/Chernovik_arkhitektury_Backend.md`: описана загрузка только аудиофайла.
 
-**Решение:** явно выбрать одно. До этого не фиксировать URL ingestion как обязательный MVP endpoint. Если оставить в MVP — описать разрешённые источники, правовой/технический способ получения аудио и SSRF/abuse-защиту.
+**Решение для MVP (зафиксировано):** YouTube URL и любой URL ingestion не входят в MVP. Принимаются только загружаемые файлы. YouTube переносится на post-MVP; при реализации потребуется отдельный безопасный downloader и SSRF/abuse-защита.
 
 ### 3.2 Поддерживаемые форматы расходятся
 
@@ -81,7 +81,7 @@
 - `Описание проекта.md`, US-8: MP3/WAV/AAC.
 - `backend/Chernovik_arkhitektury_Backend.md`: MP3/WAV.
 
-**Решение:** зафиксировать один список поддерживаемых форматов для MVP и проверять фактическую сигнатуру файла, а не только расширение или Content-Type. До подтверждения AAC не обещать в UI/API.
+**Решение для MVP (зафиксировано):** поддерживаются MP3 и WAV. AAC не входит в MVP. Backend проверяет фактическую сигнатуру файла, а не только расширение или Content-Type.
 
 ### 3.3 Связь Job и Tab не определена
 
@@ -89,7 +89,7 @@
 
 **Почему это проблема:** неопределённая кардинальность повлияет на API результата, ключи таблиц и UI выбора варианта.
 
-**Решение:** принять явное правило. Если одна задача всегда выдаёт одну итоговую табулатуру — Job 1:0..1 Tab. Если несколько вариантов — Job 1:N Tab, у каждой Tab внешний ключ на Job. Не оставлять обе модели одновременно.
+**Решение для MVP (зафиксировано):** одна Job создаёт не более одной итоговой Tab — связь Job 1:0..1 Tab. До завершения генерации Tab может отсутствовать; после успешного завершения у Job ровно одна итоговая Tab. В БД следует обеспечить уникальность `tabs.job_id` и согласовать API результата с этой кардинальностью.
 
 ### 3.4 Формат табулатуры описан как JSONB «или бинарный»
 
@@ -114,7 +114,7 @@
 
 **Где найдено:** `Описание проекта.md`, US-11 требует уведомить о готовности; backend черновик описывает polling статуса, но не определяет канал уведомления.
 
-**Решение:** для MVP выбрать polling через `GET /jobs/{id}` или добавить WebSocket/SSE/in-app уведомление. Email-уведомление — отдельный продуктовый выбор. Не обещать email «по готовности», пока он не включён в контракт.
+**Решение для MVP (зафиксировано):** использовать Server-Sent Events (SSE) для доставки прогресса и события завершения Job в frontend. REST `GET /jobs/{id}` остаётся endpoint получения актуального snapshot и fallback при переподключении. Email-уведомление о готовности не входит в это решение.
 
 ## 4. Неточности и архитектурные пробелы backend draft
 
@@ -137,13 +137,13 @@
 ## 5. Приоритетный план исправления документации
 
 1. **MVP scope:** привести `Описание проекта.md` и user stories к email/password без OAuth и без подписок; вынести соответствующие истории в Post-MVP.
-2. **Очереди:** выбрать RabbitMQ как broker и определить, используется ли Celery или собственный consumer runtime.
-3. **Job lifecycle:** закрепить Go как владельца Job state; Python отправляет события, Go обновляет PostgreSQL.
-4. **Input contract:** решить YouTube URL и MP3/WAV/AAC.
-5. **Tab contract:** выбрать кардинальность Job–Tab и версионируемую схему данных.
+2. **Очереди:** Celery + RabbitMQ выбраны; осталось детализировать routing, retry/DLQ и event contract.
+3. **Job lifecycle:** Go владеет Job state; Python отправляет события, Go обновляет PostgreSQL.
+4. **Input contract:** YouTube перенесён на post-MVP; в MVP принимаются MP3/WAV.
+5. **Tab contract:** Job 1:0..1 Tab; остаётся утвердить и версифицировать схему данных Tab.
 6. **Training contract:** определить, какие результаты frontend сохраняет в Go.
-7. **Notifications:** выбрать polling, SSE/WebSocket или email.
-8. **Security:** описать refresh-token rotation, email verification, password reset, ownership, SSRF и private S3 access.
+7. **Notifications:** SSE выбран; остаётся определить формат событий, heartbeat и поведение reconnect/Last-Event-ID.
+8. **Security:** описать refresh-token rotation, email verification, password reset, ownership и private MinIO bucket access; SSRF-защита понадобится при возврате URL ingestion в scope.
 
 ## 6. Что уже учтено в новой архитектуре Go MVP
 
@@ -156,4 +156,4 @@
 - transactional outbox и idempotent inbox;
 - ownership checks и приватные S3 objects.
 
-Остальные продуктовые развилки из разделов 3 и 5 остаются открытыми и не должны молча считаться утверждёнными.
+Остальные продуктовые развилки из разделов 3 и 5 остаются открытыми и не должны молча считаться утверждёнными. YouTube, форматы MP3/WAV, Job–Tab cardinality, SSE и Celery + RabbitMQ уже подтверждены и отражены в решениях выше.
