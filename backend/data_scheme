@@ -1,0 +1,291 @@
+Project Largo {
+  database_type: 'PostgreSQL'
+  Note: 'Largo MVP database schema'
+}
+
+Enum user_status {
+  pending_verification
+  active
+  deletion_pending
+}
+
+Enum job_status {
+  pending
+  queued
+  processing
+  completed
+  failed
+}
+
+// ============================================
+// 1. USERS AND PROFILES
+// ============================================
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(320) [not null, unique]
+  password_hash varchar(255) [not null]
+  status user_status [not null, default: 'pending_verification']
+  email_verified_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Email is stored normalized (lowercase). Password is stored only as a secure hash.'
+}
+
+Table profiles {
+  user_id uuid [pk]
+  display_name varchar(100) [not null]
+  avatar_object_key text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Avatar is stored in private MinIO. Only its object key is stored here.'
+}
+
+// ============================================
+// 2. AUTHENTICATION SESSIONS AND TOKENS
+// ============================================
+
+Table refresh_sessions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  token_hash varchar(255) [not null, unique]
+  expires_at timestamptz [not null]
+  last_used_at timestamptz
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    user_id [name: 'idx_refresh_sessions_user']
+    expires_at [name: 'idx_refresh_sessions_expires']
+  }
+
+  Note: 'Maximum 5 active sessions per user is enforced by Go Backend using a transaction and SELECT FOR UPDATE. Refresh token rotation is not used in MVP.'
+}
+
+Table email_verification_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  token_hash varchar(255) [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    user_id [name: 'idx_email_verification_user']
+  }
+
+  Note: 'Only one active verification token per user. A new request revokes the previous token.'
+}
+
+Table email_change_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  new_email varchar(320) [not null]
+  token_hash varchar(255) [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    user_id [name: 'idx_email_change_user']
+  }
+
+  Note: 'The current password is required to request an email change. The new email is verified before it replaces users.email.'
+}
+
+Table password_reset_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  token_hash varchar(255) [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    user_id [name: 'idx_password_reset_user']
+  }
+
+  Note: 'Only one active reset token per user. A new request revokes previous unused tokens.'
+}
+
+// ============================================
+// 3. GENERATION JOBS
+// ============================================
+
+Table jobs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  parent_job_id uuid
+  status job_status [not null, default: 'pending']
+  progress smallint
+  audio_object_key text [not null]
+  audio_format varchar(10) [not null]
+  audio_size_bytes bigint [not null]
+  duration_sec integer
+  parameters jsonb [not null]
+  error_code varchar(50)
+  error_message text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  started_at timestamptz
+  completed_at timestamptz
+
+  Indexes {
+    (user_id, created_at) [name: 'idx_jobs_user_created']
+    status [name: 'idx_jobs_status']
+    parent_job_id [name: 'idx_jobs_parent']
+  }
+
+  Note: 'Each generation attempt is a separate Job. A retry creates a new Job and may reuse the same MinIO audio object. parent_job_id points to the previous attempt.'
+}
+
+// ============================================
+// 4. MESSAGE DELIVERY: OUTBOX AND INBOX
+// ============================================
+
+Table outbox_events {
+  id uuid [pk, default: `gen_random_uuid()`]
+  aggregate_type varchar(50) [not null]
+  aggregate_id uuid [not null]
+  event_type varchar(100) [not null]
+  payload jsonb [not null]
+  attempts integer [not null, default: 0]
+  next_attempt_at timestamptz [not null, default: `now()`]
+  locked_by varchar(100)
+  locked_until timestamptz
+  last_error text
+  created_at timestamptz [not null, default: `now()`]
+  published_at timestamptz
+
+  Indexes {
+    (aggregate_type, aggregate_id) [name: 'idx_outbox_aggregate']
+  }
+
+  Note: 'Transactional Outbox. aggregate_id is polymorphic and intentionally has no FK. Events are published to RabbitMQ by a separate publisher.'
+}
+
+Table inbox_events {
+  consumer_name varchar(100) [not null]
+  event_id uuid [not null]
+  aggregate_id uuid [not null]
+  event_type varchar(100) [not null]
+  processed_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (consumer_name, event_id) [pk, name: 'pk_inbox_events']
+    (aggregate_id) [name: 'idx_inbox_aggregate']
+    processed_at [name: 'idx_inbox_processed_at']
+  }
+
+  Note: 'Inbox provides idempotent event processing. Events are retained for 90 days, then cleaned up automatically. No FK because aggregate_id is polymorphic.'
+}
+
+// ============================================
+// 5. TABS
+// ============================================
+
+Table tabs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  job_id uuid [not null, unique]
+  title varchar(255)
+  bpm numeric(6,2)
+  tuning jsonb
+  content jsonb [not null]
+  schema_version integer [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'One Job can produce at most one Tab. Tab ownership is derived through jobs.user_id. MVP supports viewing and training; editing is Post-MVP.'
+}
+
+// ============================================
+// 6. FOLDERS / USER LIBRARY
+// ============================================
+
+Table folders {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  name varchar(100) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, name) [unique, name: 'uq_folders_user_name']
+  }
+
+  Note: 'Folder names are unique within one user account.'
+}
+
+Table folder_tabs {
+  folder_id uuid [not null]
+  tab_id uuid [not null]
+  added_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (folder_id, tab_id) [pk, name: 'pk_folder_tabs']
+    tab_id [name: 'idx_folder_tabs_tab']
+  }
+
+  Note: 'Many-to-many relation: a Tab can belong to multiple folders, and a folder can contain multiple Tabs.'
+}
+
+// ============================================
+// 7. TRAINING SESSIONS
+// ============================================
+
+Table training_sessions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  tab_id uuid [not null]
+  accuracy numeric(5,2) [not null]
+  duration_sec integer [not null]
+  note_results jsonb [not null]
+  segment_results jsonb
+  schema_version integer [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, created_at) [name: 'idx_training_user_created']
+    tab_id [name: 'idx_training_tab']
+  }
+
+  Note: 'Detailed note and segment results are stored as JSONB. Go Backend must verify that the Tab belongs to the specified user through tabs -> jobs -> users.'
+}
+
+// ============================================
+// 8. FOREIGN KEYS AND DELETE POLICIES
+// ============================================
+
+// Users -> profiles and authentication data
+
+Ref: profiles.user_id - users.id [delete: cascade]
+
+Ref: refresh_sessions.user_id > users.id [delete: cascade]
+Ref: email_verification_tokens.user_id > users.id [delete: cascade]
+Ref: email_change_tokens.user_id > users.id [delete: cascade]
+Ref: password_reset_tokens.user_id > users.id [delete: cascade]
+
+// Users -> Jobs and folders
+
+Ref: jobs.user_id > users.id [delete: cascade]
+Ref: folders.user_id > users.id [delete: cascade]
+
+// Job hierarchy and generated Tabs
+
+Ref: jobs.parent_job_id > jobs.id [delete: set null]
+Ref: tabs.job_id - jobs.id [delete: cascade]
+
+// Folder <-> Tab relations
+
+Ref: folder_tabs.folder_id > folders.id [delete: cascade]
+Ref: folder_tabs.tab_id > tabs.id [delete: cascade]
+
+// Training sessions
+
+Ref: training_sessions.user_id > users.id [delete: cascade]
+Ref: training_sessions.tab_id > tabs.id [delete: cascade]
