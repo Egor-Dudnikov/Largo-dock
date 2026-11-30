@@ -57,6 +57,11 @@ Table refresh_sessions {
   revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
+  checks {
+    `expires_at > created_at` [name: 'chk_refresh_sessions_expiry']
+    `octet_length(token_hash) = 32` [name: 'chk_refresh_sessions_token_hash_length']
+  }
+
   Indexes {
     user_id [name: 'idx_refresh_sessions_user']
     expires_at [name: 'idx_refresh_sessions_expires']
