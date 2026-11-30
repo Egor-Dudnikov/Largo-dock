@@ -84,7 +84,7 @@
 - **Согласовано при аудите `training_sessions`:** `accuracy NUMERIC(5,2)` в диапазоне 0–100; `duration_sec > 0`; `schema_version > 0` с DEFAULT 1.
 - **Согласовано при аудите `training_sessions`:** `note_results` использует Training Note Results v1, `segment_results` — Training Segment Results v1; оба payload — JSON-массивы. `note_id` ссылается на ID ноты в Tab. Для пропущенной ноты played-поля и отклонения равны NULL; знаковые отклонения считаются как played minus expected. Сегменты содержат непрерывные диапазоны тактов и счётчики статусов. Go валидирует JSON Schema и семантические ограничения.
 - Удаление пользователя или Tab каскадно удаляет связанные TrainingSession; Go дополнительно проверяет, что Tab принадлежит указанному пользователю.
-- TrainingSession содержит подробные `note_results` и опциональные `segment_results` в JSONB. `accuracy = correct_count / total_notes * 100`; общая точность рассчитывается по всем нотам.
+- TrainingSession содержит подробные `note_results` и опциональные `segment_results` в JSONB. `accuracy = correct_count / total_notes * 100`; Go рассчитывает общую точность по всем нотам и не доверяет агрегату от клиента.
 - Папки и Tabs связаны M:N через `folder_tabs`.
 - `folders.name` ограничено 100 символами, не может быть пустым или состоять только из пробелов; уникальность действует в пределах пользователя через `(user_id, name)`. **Согласовано:** уникальность имён папок регистрозависимая: `Rock`, `rock` и `ROCK` — разные имена. Используется обычный `UNIQUE (user_id, name)` без нормализации регистра.
 - Удаление папки удаляет только связи, а не сами Tabs.
