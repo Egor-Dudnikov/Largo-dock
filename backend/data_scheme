@@ -221,7 +221,7 @@ Table inbox_events {
     processed_at [name: 'idx_inbox_processed_at']
   }
 
-  Note: 'Inbox provides idempotent event processing. Events are retained for 90 days, then cleaned up automatically. No FK because aggregate_id is polymorphic.'
+  Note: 'Inbox provides idempotent event processing. consumer_name is a stable logical consumer identity shared by all its replicas, not a process/instance name. Inbox insert and business-state changes are committed in one PostgreSQL transaction; ACK is sent only after COMMIT. Events are retained for 90 days, then cleaned up automatically. No FK because aggregate_id is polymorphic.'
 }
 
 // ============================================
