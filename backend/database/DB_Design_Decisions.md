@@ -43,6 +43,7 @@
 - **Согласовано для `email_verification_tokens`:** `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`; PostgreSQL генерирует UUID по умолчанию, поэтому Go обычно не передаёт `id` при создании токена.
 - **Согласовано для `email_verification_tokens`:** `user_id UUID NOT NULL` с FK на `users(id) ON DELETE CASCADE`; каждый токен принадлежит одному пользователю, а при удалении аккаунта его токены удаляются автоматически.
 - **Согласовано для `email_verification_tokens`:** `token_hash VARCHAR(255) NOT NULL UNIQUE`; Go генерирует случайный исходный токен, сохраняет только его криптографический хэш, а UNIQUE гарантирует уникальность хэша.
+- **Согласовано для `email_verification_tokens`:** `expires_at TIMESTAMPTZ NOT NULL`; Go рассчитывает срок действия по настроенному TTL, PostgreSQL хранит timestamp с часовым поясом. Сохраняется `CHECK (expires_at > created_at)`.
 
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
