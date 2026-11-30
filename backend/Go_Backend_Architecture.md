@@ -285,12 +285,10 @@ backend-go/
 
 1. Каков точный контракт событий Celery/Python → Go: exchange, routing keys, очереди, версии payload, correlation/job IDs, retry и DLQ?
 2. Какова семантика прогресса Job и какие этапы/проценты публикуются?
-3. Какова финальная JSON-схема Tab, её версия и правила обратной совместимости?
-4. Каковы точные JSONB-контракты `note_results` и `segment_results` и правила их версионирования?
-5. Входят ли ручное редактирование табулатур и экспорт PDF/GP5 в первую версию?
-7. Нужна ли административная панель после MVP и какие роли/permissions она потребует?
-8. Каковы точные SSE event types, heartbeat interval, reconnect policy и поддержка `Last-Event-ID`?
-9. Какой формат и политика хранения результата Celery применяются? Celery result backend не должен подменять PostgreSQL как источник истины Job.
+3. Входят ли ручное редактирование табулатур и экспорт PDF/GP5 в первую версию?
+4. Нужна ли административная панель после MVP и какие роли/permissions она потребует?
+5. Каковы точные SSE event types, heartbeat interval, reconnect policy и поддержка `Last-Event-ID`?
+6. Какой формат и политика хранения результата Celery применяются? Celery result backend не должен подменять PostgreSQL как источник истины Job.
 
 Уже утверждены и не являются открытыми вопросами: MP3/WAV only; YouTube/URL ingestion — post-MVP; Job 1:0..1 Tab; SSE; Celery + RabbitMQ; Go владеет Job state; refresh token rotation отсутствует в MVP; account deletion выполняется через hard delete после MinIO cleanup с независимым deletion ledger; отдельные `training_events` и `security_audit_events` в MVP не создаются.
 
