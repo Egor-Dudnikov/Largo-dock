@@ -39,9 +39,9 @@ One result is stored for every expected playable note in the Tab, including miss
 - Played pitch/time and both deviations are null for `missed`; otherwise they are numeric.
 - `time_deviation_ms = played_time_ms - expected_time_ms`.
 - `pitch_deviation_cents` is signed: played pitch minus expected pitch.
-- All timestamps are relative to the beginning of Tab playback, not wall-clock time.
+- All timestamps are relative to the beginning of Tab playback, not wall-clock time. Expected note time is derived from the note's measure/beat position, Tab BPM, and the active playback-rate setting. Training is unavailable when `tabs.bpm` is NULL because the v1 contract has no variable-tempo map.
 
-The four statuses are mutually exclusive, matching the current scoring pipeline. If a note has multiple faults, the frontend applies one deterministic primary status; raw deviations retain the measured values.
+The four statuses are mutually exclusive. Classification priority is: `missed` when no matched onset exists; otherwise `wrong_pitch` when pitch is outside the configured tolerance; otherwise `bad_timing` when timing is outside the configured tolerance; otherwise `correct`. When both pitch and timing are wrong, `wrong_pitch` is the primary status while both measured deviations are retained.
 
 ## Training segment results v1
 
