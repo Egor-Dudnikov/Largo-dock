@@ -76,7 +76,7 @@ Table email_verification_tokens {
   user_id uuid [not null, note: 'Owner of the token; FK to users.id with ON DELETE CASCADE']
   token_hash varchar(255) [not null, unique, note: 'Cryptographic hash of the verification token; plaintext token is never stored']
   expires_at timestamptz [not null]
-  used_at timestamptz
+  used_at timestamptz [note: 'NULL until successful email verification; Go sets the timestamp in the same transaction as users.email_verified_at']
   revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
