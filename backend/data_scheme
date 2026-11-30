@@ -298,8 +298,16 @@ Table training_sessions {
   schema_version integer [not null, default: 1]
   created_at timestamptz [not null, default: `now()`]
 
+  checks {
+    `accuracy BETWEEN 0 AND 100` [name: 'chk_training_accuracy']
+    `duration_sec > 0` [name: 'chk_training_duration']
+    `schema_version > 0` [name: 'chk_training_schema_version']
+    `JSONB_TYPEOF(note_results) = 'array'` [name: 'chk_training_note_results_array']
+    `segment_results IS NULL OR JSONB_TYPEOF(segment_results) = 'array'` [name: 'chk_training_segment_results_array']
+  }
+
   Indexes {
-    (user_id, created_at) [name: 'idx_training_user_created']
+    (user_id, created_at DESC) [name: 'idx_training_user_created']
     tab_id [name: 'idx_training_tab']
   }
 
