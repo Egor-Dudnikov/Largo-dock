@@ -197,6 +197,9 @@ COMMENT ON COLUMN email_verification_tokens.token_hash IS
 COMMENT ON COLUMN email_verification_tokens.expires_at IS
     'Absolute expiration timestamp with time zone; calculated by Go from the configured token TTL.';
 
+COMMENT ON COLUMN email_verification_tokens.used_at IS
+    'NULL until successful email verification; Go sets the timestamp in the same transaction as users.email_verified_at.';
+
 CREATE INDEX idx_email_verification_user
     ON email_verification_tokens(user_id);
 
