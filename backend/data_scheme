@@ -65,7 +65,7 @@ Table refresh_sessions {
   Indexes {
     user_id [name: 'idx_refresh_sessions_user']
     expires_at [name: 'idx_refresh_sessions_expires', note: 'Supports finding and cleaning up expired sessions across all rows, including revoked sessions']
-    (user_id, expires_at) [name: 'idx_refresh_sessions_active', note: 'Partial index WHERE revoked_at IS NULL; supports per-user active-session queries and the five-session limit']
+    (user_id, expires_at) [name: 'idx_refresh_sessions_active', note: 'Supports per-user active-session queries and the five-session limit', where: `revoked_at IS NULL`]
   }
 
   Note: 'Maximum 5 active sessions per user is enforced by Go Backend using a transaction and SELECT FOR UPDATE. idx_refresh_sessions_user supports listing and revoking all sessions of a user. Refresh token rotation is not used in MVP.'
