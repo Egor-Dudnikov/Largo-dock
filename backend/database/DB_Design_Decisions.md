@@ -74,6 +74,10 @@
 
 ## Tabs, Library и Training
 - Tab принадлежит пользователю через цепочку `tabs → jobs → users`; отдельный `user_id` в tabs не добавляется.
+- **Согласовано при аудите `tabs`:** `job_id UUID NOT NULL UNIQUE` с FK на `jobs(id) ON DELETE CASCADE`; одна Job создаёт не более одной Tab, удаление Job удаляет её Tab.
+- **Согласовано при аудите `tabs`:** `title VARCHAR(255) NULL`, `bpm NUMERIC(6,2) NULL`, `tuning JSONB NULL`, `content JSONB NOT NULL`, `schema_version INTEGER NOT NULL`; BPM должен быть положительным, schema_version > 0, content — JSON object. Точные JSONB-контракты content и tuning остаются открытыми.
+- **Согласовано при аудите `tabs`:** `created_at` и `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; PostgreSQL задаёт время создания, триггер обновляет updated_at при UPDATE.
+- Отдельный индекс по `tabs.job_id` не нужен: UNIQUE constraint уже создаёт индекс.
 - В MVP Tabs доступны для просмотра и тренировок; редактирование — post-MVP.
 - JSONB используется для содержимого Tab и подробных результатов тренировки.
 - Training results хранятся в `training_sessions`; отдельная `training_events` не создаётся в MVP.
