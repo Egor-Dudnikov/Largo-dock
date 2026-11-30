@@ -53,7 +53,7 @@ Table refresh_sessions {
   token_hash bytea [not null, unique, note: 'Binary SHA-256 hash of the refresh token; exactly 32 bytes']
   device_info varchar(255) [note: 'Short, non-secret client description, e.g. Chrome / Windows']
   expires_at timestamptz [not null]
-  last_used_at timestamptz
+  last_used_at timestamptz [note: 'NULL until the refresh token is successfully used; Go updates it after each successful use']
   revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
