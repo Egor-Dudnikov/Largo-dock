@@ -1,110 +1,161 @@
-# Largo — MinIO object lifecycle (MVP)
+# **Largo — Жизненный цикл объектов MinIO (MVP)**
 
-## 1. Назначение и источник истины
+## **1. Назначение и источник истины**
 
-MinIO stores binary objects only. PostgreSQL remains the source of truth for ownership, object references, Job state and artifact metadata. A MinIO object must never be treated as user-owned merely because its key is known by a client.
+MinIO хранит только бинарные объекты. PostgreSQL остаётся единственным источником истины для информации о владельцах, ссылках на объекты, состоянии задач (Job) и метаданных артефактов. Объект MinIO не должен считаться принадлежащим пользователю только на основании того, что клиенту известен его ключ.
 
-MVP uses private, environment-specific buckets:
-- `largo-{env}-audio` — original MP3/WAV uploads.
-- `largo-{env}-artifacts` — generated stems, exports and other Job artifacts.
-- `largo-{env}-avatars` — profile avatars.
+В MVP используются приватные бакеты, отдельные для каждой среды:
 
-The bucket names are deployment configuration, not hard-coded application constants. Public bucket access is disabled. Object keys are opaque server-generated UUID-based keys; they must not contain email addresses, display names or other PII. The database stores the complete bucket/key reference (bucket may be derived from object class in MVP).
+- `largo-{env}-audio` — исходные загруженные аудиофайлы MP3/WAV.
+- `largo-{env}-artifacts` — сгенерированные дорожки (stems), экспорты и другие артефакты Job.
+- `largo-{env}-avatars` — аватары профилей пользователей.
 
-## 2. Retention rules
+Имена бакетов задаются в конфигурации развёртывания, а не жёстко прописываются в коде приложения. Публичный доступ к бакетам отключён. Ключи объектов непрозрачны для клиента и генерируются сервером на основе UUID. Они не должны содержать адреса электронной почты, отображаемые имена или другие персональные данные (PII). В базе данных хранится полная ссылка на объект — бакет и ключ. В MVP бакет может определяться по классу объекта.
 
-| Object | Retention | Deletion trigger |
-|---|---|---|
-| Original uploaded audio | No age-based expiry while any Job references it | Explicit deletion of the last referencing Job, or account deletion |
-| Generated stems and other Job artifacts | No age-based expiry while their Job exists | Job deletion or account deletion |
-| Avatar | Until replaced, removed or account deleted | Avatar replacement/removal or account deletion |
-| Incomplete multipart uploads | Abort after 1 day | MinIO lifecycle rule |
-| Temporary objects under reserved `tmp/` prefix | Expire after 1 day; only truly disposable intermediates may use this prefix | MinIO lifecycle rule |
-| Unreferenced orphan objects | Delete after at least 24 hours without a DB reference | Reconciliation worker after grace period |
+## **2. Правила хранения и удаления**
 
-Completed and failed Jobs retain their source audio and artifacts. A failed Job may be retried, and the retry Job can reuse the same `audio_object_key`; therefore age-based expiry of source audio or Job artifacts is not enabled in MVP.
+| Объект                                                 | Срок хранения                                                                                                       | Условие удаления                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Исходный загруженный аудиофайл                         | Без ограничения по возрасту, пока на него ссылается хотя бы одна Job                                                | Явное удаление последней Job, ссылающейся на файл, или удаление аккаунта         |
+| Сгенерированные дорожки и другие артефакты Job         | Без ограничения по возрасту, пока существует соответствующая Job                                                    | Удаление Job или аккаунта                                                        |
+| Аватар                                                 | До замены, удаления или удаления аккаунта                                                                           | Замена или удаление аватара, удаление аккаунта                                   |
+| Незавершённые multipart-загрузки                       | Отменяются через 1 день                                                                                             | Правило жизненного цикла MinIO                                                   |
+| Временные объекты с зарезервированным префиксом `tmp/` | Удаляются через 1 день; этот префикс разрешено использовать только для действительно временных промежуточных данных | Правило жизненного цикла MinIO                                                   |
+| Осиротевшие объекты без ссылок в БД                    | Удаляются не ранее чем через 24 часа после исчезновения ссылки из БД                                                | Фоновый процесс сверки (reconciliation worker) после окончания льготного периода |
 
-Deleting a Folder removes only `folder_tabs` relations. Deleting a Tab removes the Tab and its folder relations, but does not implicitly delete its parent Job, source audio or Job artifacts. Deleting a Job removes its Tab and artifact metadata through FK cascades; object cleanup is a separate workflow. The original audio is deleted only when no remaining Job references its key.
+Завершённые и неудачные Job сохраняют исходное аудио и свои артефакты. Неудачную Job можно повторить, причём повторная Job может использовать тот же `audio_object_key`. Поэтому в MVP автоматическое удаление исходного аудио и артефактов Job по возрасту не применяется.
 
-## 3. Key and object rules
+Удаление папки (Folder) удаляет только связи из `folder_tabs`.
 
-- Go generates unpredictable object keys; clients never choose arbitrary bucket names or object keys.
-- Object keys are immutable after successful upload. Replacing an object means writing a new UUID key and updating the database reference.
-- Do not overwrite an existing final object key. UUID collisions are treated as errors.
-- Object versioning is disabled for MVP; immutable keys avoid hidden old versions and make deletion deterministic. If versioning is enabled later, deletion workflows must remove every version and delete marker.
-- Upload validation checks actual file signature, allowed format, size and duration. For generated artifacts, Go verifies the reported object with MinIO HEAD metadata (key, content type and size) before persisting `job_artifacts`.
-- MinIO ETag is not assumed to be an MD5 checksum, especially for multipart uploads. If integrity checks are required, use an explicit SHA-256 checksum.
-- Incomplete multipart uploads are aborted after 1 day. Permanent object prefixes must not have expiration lifecycle rules.
+Удаление табулатуры (Tab) удаляет саму табулатуру и её связи с папками, но не приводит к автоматическому удалению родительской Job, исходного аудио или артефактов Job.
 
-## 4. Access and security
+Удаление Job удаляет саму табулатуру и метаданные артефактов через каскадное удаление внешних ключей (FK). Очистка объектов MinIO выполняется отдельным процессом.
 
-- Buckets are private; anonymous/public read and write are disabled.
-- Browser access is only through short-lived presigned GET URLs issued by Go after ownership checks. Default URL lifetime: 5 minutes. URLs are not stored in PostgreSQL, logs or events.
-- Go uses a service identity with only the required bucket operations. Python can read source audio and write generated artifacts, but cannot access avatar objects or delete arbitrary user data.
-- MinIO traffic uses TLS; storage volumes/backups use encryption at rest supplied by the deployment platform.
-- Object keys and presigned URLs are treated as sensitive operational data and must not be written to application logs.
-- Go validates that event-provided artifact keys belong to the expected Job namespace and rejects arbitrary bucket/key references.
+Исходный аудиофайл удаляется только тогда, когда на его ключ больше не ссылается ни одна существующая Job.
 
-## 5. Upload and artifact publication
+## **3. Правила ключей и объектов**
 
-### Original upload
-1. Go authenticates the user, validates the upload and generates a new immutable object key.
-2. Go streams the file to the private audio bucket.
-3. After successful upload, Go creates the Job and Outbox event in one PostgreSQL transaction, recording the object key.
-4. If the DB transaction fails, Go attempts immediate object deletion. A failed cleanup is left for the orphan reconciler.
-5. The Job must not be published to RabbitMQ until the transaction commits.
+- Go генерирует непредсказуемые ключи объектов. Клиенты не могут самостоятельно выбирать произвольные имена бакетов или ключи объектов.
+- После успешной загрузки ключ объекта становится неизменяемым. Замена объекта выполняется путём создания нового ключа на основе UUID и обновления ссылки на него в базе данных.
+- Запрещено перезаписывать существующий конечный объект по тому же ключу. Коллизия UUID считается ошибкой.
+- Версионирование объектов в MVP отключено. Неизменяемые ключи позволяют избежать скрытых старых версий и обеспечивают предсказуемое удаление. Если версионирование будет включено в будущем, процессы удаления должны будут удалять все версии объекта и маркеры удаления (delete markers).
+- При загрузке Go проверяет фактическую сигнатуру файла, допустимый формат, размер и длительность. Для сгенерированных артефактов Go проверяет существование объекта через метаданные MinIO HEAD (ключ, Content-Type и размер) до сохранения записи в `job_artifacts`.
+- ETag MinIO не считается гарантированной контрольной суммой MD5, особенно для multipart-загрузок. Если необходима проверка целостности, используется явная контрольная сумма SHA-256.
+- Незавершённые multipart-загрузки отменяются через 1 день. Для постоянных префиксов объектов запрещено устанавливать правила автоматического удаления по сроку хранения.
 
-### Python output
-1. Python writes each output to a new immutable key in the artifacts bucket.
-2. Python publishes the completed event with artifact metadata; it does not write PostgreSQL.
-3. Go validates the event, verifies the objects with MinIO HEAD, and inserts Job/artifact/Tab state in the Inbox transaction.
-4. If the event is duplicated, Inbox idempotency prevents duplicate metadata. Object keys are stable across retries of the same event.
-5. If an object was uploaded but its event never becomes committed, the orphan reconciler removes it after the 24-hour grace period.
+## **4. Доступ и безопасность**
 
-## 6. Job deletion and avatar replacement
+- Все бакеты приватные. Анонимный и публичный доступ на чтение и запись отключён.
+- Доступ браузера к объектам осуществляется только через краткоживущие предварительно подписанные GET URL (presigned GET URLs), выдаваемые Go после проверки прав владения. Стандартный срок действия URL — 5 минут. Такие URL не сохраняются в PostgreSQL, логах или событиях.
+- Go использует сервисную учётную запись с минимально необходимыми правами на операции с бакетами.
+- Python может читать исходное аудио и записывать сгенерированные артефакты, но не имеет доступа к аватарам и не может произвольно удалять пользовательские данные.
+- Передача данных между сервисами и MinIO осуществляется через TLS. Томам хранения и резервным копиям предоставляется шифрование данных в состоянии покоя (at rest) средствами платформы развёртывания.
+- Ключи объектов и предварительно подписанные URL считаются чувствительными операционными данными и не должны попадать в логи приложения.
+- Go проверяет, что ключи артефактов из событий принадлежат ожидаемому пространству имён соответствующей Job, и отклоняет произвольные ссылки на бакеты и объекты.
 
-Job deletion is coordinated by Go:
-1. In a transaction, collect the Job's artifact keys and source audio key; create a durable cleanup Outbox event containing the immutable keys; then delete the Job and its dependent PostgreSQL rows.
-2. Cleanup worker deletes the Job's artifact objects idempotently.
-3. Before deleting the source audio object, query whether any remaining Job references the same `audio_object_key`. Delete it only when the reference count is zero.
-4. A missing object is treated as already deleted. Temporary MinIO/network failures are retried with exponential backoff; the cleanup event remains pending until success.
+## **5. Загрузка файлов и публикация артефактов**
 
-The cleanup payload must contain keys, not just Job IDs, because the relational rows may already have been deleted. Cleanup consumers must be idempotent and safe under at-least-once delivery.
+### **Загрузка исходного аудио**
 
-Avatar replacement follows the same pattern: upload a new object first, atomically update `profiles.avatar_object_key` and enqueue deletion of the previous key, then delete the old object asynchronously. Avatar removal sets the DB key to NULL and enqueues the old key for cleanup.
+1. Go аутентифицирует пользователя, проверяет загружаемый файл и генерирует новый неизменяемый ключ объекта.
+2. Go передаёт файл потоково в приватный аудиобакет.
+3. После успешной загрузки Go в одной транзакции PostgreSQL создаёт Job и событие Outbox, сохраняя ключ объекта.
+4. Если транзакция БД завершается ошибкой, Go пытается немедленно удалить объект. Если очистка не удалась, объект остаётся для последующего удаления процессом сверки осиротевших объектов.
+5. Job нельзя публиковать в RabbitMQ до фиксации транзакции (COMMIT).
 
-## 7. Account deletion and restore safety
+### **Выходные данные Python**
 
-Account deletion is a hard-delete workflow:
-1. Mark the account `deletion_pending`; reject new uploads, Job creation, profile changes and other writes; revoke active refresh sessions.
-2. Snapshot and deduplicate all object keys referenced by the user's Jobs (`jobs.audio_object_key`), Job artifacts (`job_artifacts.object_key`) and profile (`profiles.avatar_object_key`).
-3. Persist a deletion tombstone and the complete key list in the independent deletion ledger **before** deleting any object. The ledger must not live only in the PostgreSQL database being deleted/backed up.
-4. Delete all objects idempotently. Keep the ledger record and user row while any deletion is pending or has failed.
-5. After all object deletions succeed, delete Outbox/Inbox records and the user in a PostgreSQL transaction; FK cascades remove owned rows.
-6. Retain the tombstone for at least 90 days after confirmed cleanup. PostgreSQL backups currently have a 30-day retention; the longer ledger period provides a restore/recovery buffer.
-7. Before a PostgreSQL backup is restored into service, replay deletion tombstones against the restored database and MinIO. Re-delete any restored objects and re-apply hard deletes for tombstoned users before opening traffic.
+1. Python записывает каждый результат по новому неизменяемому ключу в бакете артефактов.
+2. Python публикует событие о завершении обработки с метаданными артефактов. Python не записывает данные напрямую в PostgreSQL.
+3. Go проверяет событие, существование объектов через MinIO HEAD и в рамках транзакции Inbox сохраняет состояние Job, метаданные артефактов и Tab.
+4. Если событие дублируется, механизм идемпотентности Inbox предотвращает повторное создание метаданных. Ключи объектов остаются неизменными при повторной доставке одного и того же события.
+5. Если объект был загружен, но соответствующее событие так и не было зафиксировано, процесс сверки удаляет этот объект после льготного периода в 24 часа.
 
-The deletion ledger needs durable storage and access controls independent of the primary PostgreSQL backup lifecycle. It is not a new table in the main application schema.
+## **6. Удаление Job и замена аватара**
 
-## 8. Orphan reconciliation and operations
+Удаление Job координируется Go.
 
-A scheduled reconciler compares objects in the three buckets against live references in PostgreSQL:
-- audio bucket: `jobs.audio_object_key`;
-- artifacts bucket: `job_artifacts.object_key`;
-- avatars bucket: `profiles.avatar_object_key`.
+1. В одной транзакции Go собирает ключи всех артефактов Job и ключ исходного аудио. Затем создаёт надёжно сохраняемое событие Outbox для очистки, содержащее неизменяемые ключи объектов, после чего удаляет Job и зависимые записи PostgreSQL.
+2. Воркер очистки идемпотентно удаляет объекты артефактов Job.
+3. Перед удалением исходного аудио Go проверяет, существуют ли другие Job, ссылающиеся на тот же `audio_object_key`. Объект удаляется только в том случае, если количество оставшихся ссылок равно нулю.
+4. Отсутствующий объект считается уже удалённым. Временные ошибки MinIO или сети обрабатываются повторными попытками с экспоненциальным увеличением интервала. Событие очистки остаётся в ожидании до успешного завершения операции.
 
-Only objects older than 24 hours with no live DB reference are eligible for deletion. The grace period prevents deleting an object uploaded just before its metadata transaction/event is committed. The reconciler must use paginated listing, bounded batches, metrics and structured failure logs; it must not delete an object when DB reference lookup is unavailable.
+В payload события очистки должны содержаться именно ключи объектов, а не только ID Job, поскольку связанные строки в БД к этому моменту уже могут быть удалены.
 
-Monitor at minimum: object count/bytes per bucket, orphan count/age, cleanup queue depth/oldest age, deletion failures/retries, multipart uploads older than the threshold, and account deletions pending. Alert on sustained cleanup backlog or any account deletion stuck beyond the operational SLO.
+Обработчики очистки должны быть идемпотентными и безопасными при доставке событий по модели at-least-once.
 
-## 9. Backup and recovery
+Замена аватара выполняется по аналогичной схеме:
 
-Object data must be backed up or replicated independently of PostgreSQL metadata. Object backup retention must be at least as long as the 30-day PostgreSQL backup window, and restore procedures must restore compatible object data and database references. The deletion ledger is replayed after restore as described above. A backup restore test must include a sample account deletion tombstone and verify that deleted users/objects do not reappear.
+1. Сначала загружается новый объект.
+2. Затем в одной транзакции обновляется `profiles.avatar_object_key` и создаётся событие Outbox для удаления предыдущего объекта.
+3. Старый объект удаляется асинхронно.
 
-## 10. Explicit MVP exclusions
+При удалении аватара ключ в БД устанавливается в `NULL`, а прежний ключ помещается в очередь на очистку.
 
-- No automatic age-based expiry for original audio, completed/failed Job artifacts or avatars.
-- No public buckets or permanent public URLs.
-- No object versioning.
-- No automatic deletion of a source audio object while any Job references it.
-- No user-configurable retention periods or lifecycle tiers.
+## **7. Удаление аккаунта и безопасность восстановления**
+
+Удаление аккаунта выполняется по модели полного физического удаления данных (hard delete).
+
+1. Аккаунту присваивается статус `deletion_pending`. Новые загрузки, создание Job, изменение профиля и другие операции записи блокируются. Все активные refresh-сессии отзываются.
+2. Go собирает полный список ключей объектов, на которые ссылаются Job пользователя (`jobs.audio_object_key`), артефакты Job (`job_artifacts.object_key`) и профиль пользователя (`profiles.avatar_object_key`). Повторяющиеся ключи удаляются из списка.
+3. До удаления хотя бы одного объекта сохраняется запись о запланированном удалении (deletion tombstone) и полный список ключей в независимом реестре удалений (deletion ledger). Этот реестр не должен находиться только в той базе PostgreSQL, которая удаляется или резервируется.
+4. Все объекты удаляются идемпотентно. Запись в реестре и строка пользователя сохраняются, пока остаются незавершённые или неудачные операции удаления.
+5. После успешного удаления всех объектов записи Outbox/Inbox и сам пользователь удаляются в одной транзакции PostgreSQL. Остальные принадлежащие пользователю строки удаляются каскадно через внешние ключи.
+6. Запись о запланированном удалении хранится не менее 90 дней после подтверждённой очистки. В настоящее время резервные копии PostgreSQL хранятся 30 дней. Более длительный срок хранения реестра обеспечивает дополнительный период защиты при восстановлении.
+7. Перед возвращением восстановленной резервной копии PostgreSQL в эксплуатацию необходимо повторно применить все записи deletion tombstone к восстановленной базе данных и MinIO. Восстановленные объекты удаляются повторно, а данные пользователей, отмеченных для окончательного удаления, снова физически удаляются до открытия доступа к системе.
+
+Реестр удалений должен иметь надёжное постоянное хранилище и механизмы контроля доступа, независимые от жизненного цикла резервных копий основной базы PostgreSQL.
+
+Он не является новой таблицей основной схемы приложения.
+
+## **8. Сверка осиротевших объектов и эксплуатация**
+
+Периодически запускаемый процесс сверки (reconciler) сравнивает объекты в трёх бакетах с актуальными ссылками в PostgreSQL:
+
+- аудиобакет: `jobs.audio_object_key`;
+- бакет артефактов: `job_artifacts.object_key`;
+- бакет аватаров: `profiles.avatar_object_key`.
+
+Удалять разрешается только объекты, которые старше 24 часов и на которые нет действующих ссылок в БД.
+
+Льготный период необходим, чтобы не удалить объект, загруженный непосредственно перед фиксацией соответствующей транзакции или события с его метаданными.
+
+Reconciler должен использовать:
+
+- постраничное получение списка объектов (paginated listing);
+- ограниченные по размеру пакеты обработки (bounded batches);
+- метрики;
+- структурированные логи ошибок.
+
+Если база данных недоступна или проверка ссылок невозможна, reconciler не должен удалять объекты.
+
+Необходимо отслеживать как минимум следующие показатели:
+
+- количество объектов и общий объём данных в каждом бакете;
+- количество и возраст осиротевших объектов;
+- размер очереди очистки и возраст самого старого события;
+- количество ошибок удаления и повторных попыток;
+- количество незавершённых multipart-загрузок, превышающих установленный порог;
+- количество аккаунтов, ожидающих удаления.
+
+Необходимо настроить оповещения о длительном накоплении задач очистки, а также о любом удалении аккаунта, которое не завершается в пределах установленного эксплуатационного SLO.
+
+## **9. Резервное копирование и восстановление**
+
+Данные объектов должны резервироваться или реплицироваться независимо от метаданных PostgreSQL.
+
+Срок хранения резервных копий объектов должен быть не меньше текущего 30-дневного периода хранения резервных копий PostgreSQL. Процедуры восстановления должны обеспечивать восстановление совместимых между собой данных объектов и ссылок в базе данных.
+
+После восстановления необходимо повторно применить записи deletion tombstone, как описано выше.
+
+Тест восстановления резервной копии должен включать пример записи об удалении аккаунта и подтверждать, что удалённые пользователи и их объекты не появляются снова после восстановления.
+
+## **10. Явные исключения MVP**
+
+В MVP не предусматриваются:
+
+- Автоматическое удаление исходного аудио, артефактов завершённых или неудачных Job и аватаров по возрасту.
+- Публичные бакеты или постоянные публичные URL.
+- Версионирование объектов.
+- Автоматическое удаление исходного аудио, пока на него ссылается хотя бы одна Job.
+- Пользовательские настройки сроков хранения или уровней жизненного цикла объектов.
