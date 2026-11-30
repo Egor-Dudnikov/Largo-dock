@@ -26,7 +26,7 @@
 | 8 | job_artifacts | Audio & Jobs | Проверена |
 | 9 | outbox_events | Platform / Audio & Jobs | Проверена |
 | 10 | inbox_events | Platform / Audio & Jobs | Проверена |
-| 11 | tabs | Tabs & Library | Не проверена |
+| 11 | tabs | Tabs & Library | Проверена |
 | 12 | folders | Tabs & Library | Не проверена |
 | 13 | folder_tabs | Tabs & Library | Не проверена |
 | 14 | training_sessions | Training | Не проверена |
@@ -316,6 +316,35 @@ SQL-структура проверена. Обнаруженное расхож
 - Все три индекса и оба CHECK-ограничения проверены.
 
 Таблица `refresh_sessions` проверена; дополнительных проблем в её текущей структуре не выявлено.
+
+## 11. tabs — проверена
+
+**Назначение:** хранит итоговую табулатуру, созданную для Job. Владелец Tab определяется через `tabs → jobs → users`; отдельный `user_id` не дублируется.
+
+### Проверенная структура
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`; UUID генерирует PostgreSQL.
+- `job_id UUID NOT NULL UNIQUE` — FK на `jobs(id) ON DELETE CASCADE`. Одна Job может создать не более одной Tab.
+- `title VARCHAR(255) NULL` — необязательное название.
+- `bpm NUMERIC(6,2) NULL` — необязательный темп.
+- `tuning JSONB NULL` — необязательные данные строя; точный JSON-контракт остаётся открытым.
+- `content JSONB NOT NULL` — содержимое табулатуры; CHECK требует JSON object.
+- `schema_version INTEGER NOT NULL` — версия структуры содержимого.
+- `created_at`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; `updated_at` обновляется триггером.
+
+### Ограничения и индексы
+- UNIQUE по `job_id` одновременно обеспечивает 1:0..1 между Job и Tab и создаёт индекс для связи.
+- `CHECK (bpm IS NULL OR bpm > 0)`.
+- `CHECK (schema_version > 0)`.
+- `CHECK (JSONB_TYPEOF(content) = 'object')`.
+- Отдельный индекс по `job_id` не нужен: его покрывает UNIQUE-индекс.
+- FK с `ON DELETE CASCADE` удаляет Tab при удалении Job.
+
+### Границы ответственности Go
+- Go проверяет владельца через `jobs.user_id`; отдельный `user_id` в таблицу не добавляется.
+- В MVP Tab доступна для просмотра и тренировок; редактирование отложено на post-MVP.
+- Go и Python должны соблюдать версионирование `content`; точный JSONB-контракт `content` и `tuning` нужно определить отдельно.
+
+Таблица проверена. Структурные ограничения SQL отражены в DBML; JSONB-контракты остаются отдельной открытой задачей.
 
 ## Системные проверки после аудита таблиц
 - [ ] Проверить все связи и кардинальности.
