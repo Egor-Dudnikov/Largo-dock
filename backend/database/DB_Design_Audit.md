@@ -29,7 +29,7 @@
 | 11 | tabs | Tabs & Library | Проверена |
 | 12 | folders | Tabs & Library | Проверена |
 | 13 | folder_tabs | Tabs & Library | Проверена |
-| 14 | training_sessions | Training | Не проверена |
+| 14 | training_sessions | Training | Проверена |
 
 ## 1. users — согласована
 
@@ -393,6 +393,39 @@ SQL-структура проверена. Обнаруженное расхож
 - Повторное добавление той же Tab в ту же папку должно обрабатываться как идемпотентная операция или понятный конфликт на уровне API; PK не допускает дубликат.
 
 Таблица проверена; дополнительных полей и ограничений для MVP не требуется.
+
+## 14. training_sessions — проверена
+
+**Назначение:** хранит результаты одной тренировочной сессии пользователя по конкретной Tab. Подробные результаты находятся в JSONB; отдельная таблица training_events для MVP не создаётся.
+
+### Проверенная структура
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
+- `tab_id UUID NOT NULL` — FK на `tabs(id) ON DELETE CASCADE`.
+- `accuracy NUMERIC(5,2) NOT NULL` — итоговая точность в процентах.
+- `duration_sec INTEGER NOT NULL` — длительность тренировки в секундах.
+- `note_results JSONB NOT NULL` — массив результатов по нотам.
+- `segment_results JSONB NULL` — необязательный массив результатов по сегментам.
+- `schema_version INTEGER NOT NULL DEFAULT 1` — версия JSON-контракта результатов.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+
+### Ограничения и индексы
+- `CHECK (accuracy BETWEEN 0 AND 100)`.
+- `CHECK (duration_sec > 0)`.
+- `CHECK (schema_version > 0)`.
+- `CHECK (JSONB_TYPEOF(note_results) = 'array')`.
+- `CHECK (segment_results IS NULL OR JSONB_TYPEOF(segment_results) = 'array')`.
+- Индекс `(user_id, created_at DESC)` ускоряет историю тренировок пользователя.
+- Индекс по `tab_id` ускоряет выборку тренировок по Tab и операции каскадного удаления.
+- Удаление пользователя или Tab каскадно удаляет связанные тренировки.
+
+### Границы ответственности Go
+- Go проверяет, что Tab принадлежит тому же пользователю, чей `user_id` указан в TrainingSession. Владение Tab определяется через `tabs → jobs → users`.
+- FK проверяют существование пользователя и Tab по отдельности, но не гарантируют совпадение владельцев; это бизнес-правило проверяет Go.
+- JSONB-контракты `note_results` и `segment_results` должны валидироваться приложением и версионироваться через `schema_version`; точные структуры остаются открытой задачей.
+- `accuracy` хранится как процент от 0 до 100 включительно.
+
+Таблица проверена. Структурные ограничения SQL синхронизированы с DBML; точные JSONB-контракты остаются открытыми.
 
 ## Системные проверки после аудита таблиц
 - [ ] Проверить все связи и кардинальности.
