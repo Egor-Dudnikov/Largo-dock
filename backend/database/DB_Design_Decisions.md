@@ -57,6 +57,8 @@
 - Используются transactional Outbox и idempotent Inbox.
 - RabbitMQ обеспечивает at-least-once delivery; повторная обработка должна быть безопасной.
 - Outbox publisher делает claim через `FOR UPDATE SKIP LOCKED`, отправляет сообщение вне транзакции и отмечает published после publisher confirm.
+- Отметка `published_at` выполняется только при условии, что lease всё ещё принадлежит текущему publisher; `locked_by` должен однозначно идентифицировать конкретный экземпляр/захват, чтобы устаревший publisher не мог подтвердить событие после передачи lease другому экземпляру.
+- Outbox pending index: `(next_attempt_at, created_at) WHERE published_at IS NULL`; `payload` — JSON object, `attempts >= 0`, `locked_by` и `locked_until` должны быть заполнены парно.
 - Inbox insert, Job update и создание Tab для completed выполняются в одной PostgreSQL-транзакции; ACK — после COMMIT.
 - Inbox deduplication key: `(consumer_name, event_id)`.
 - Python сохраняет исходный `event_id` при повторной публикации.
