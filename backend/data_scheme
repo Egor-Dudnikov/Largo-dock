@@ -289,3 +289,18 @@ Ref: folder_tabs.tab_id > tabs.id [delete: cascade]
 
 Ref: training_sessions.user_id > users.id [delete: cascade]
 Ref: training_sessions.tab_id > tabs.id [delete: cascade]
+
+Table job_artifacts {
+  id uuid [pk]
+  job_id uuid [not null, ref: > jobs.id]
+  artifact_type varchar(50) [not null]
+  object_key text [not null, unique]
+  content_type varchar(100) [not null]
+  size_bytes bigint [not null]
+  created_at timestamptz [not null]
+
+  indexes {
+    job_id
+    (job_id, created_at)
+  }
+}
