@@ -259,11 +259,15 @@ Table folders {
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 
+  checks {
+    `LENGTH(BTRIM(name)) > 0` [name: 'chk_folders_name']
+  }
+
   Indexes {
     (user_id, name) [unique, name: 'uq_folders_user_name']
   }
 
-  Note: 'Folder names are unique within one user account.'
+  Note: 'Folder names are unique within one user account using the current case-sensitive comparison. Whether uniqueness should be case-insensitive remains to be decided.'
 }
 
 Table folder_tabs {
