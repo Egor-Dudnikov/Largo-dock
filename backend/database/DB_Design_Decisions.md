@@ -75,16 +75,16 @@
 ## Tabs, Library и Training
 - Tab принадлежит пользователю через цепочку `tabs → jobs → users`; отдельный `user_id` в tabs не добавляется.
 - **Согласовано при аудите `tabs`:** `job_id UUID NOT NULL UNIQUE` с FK на `jobs(id) ON DELETE CASCADE`; одна Job создаёт не более одной Tab, удаление Job удаляет её Tab.
-- **Согласовано при аудите `tabs`:** `title VARCHAR(255) NULL`, `bpm NUMERIC(6,2) NULL`, `tuning JSONB NULL`, `content JSONB NOT NULL`, `schema_version INTEGER NOT NULL`; BPM должен быть положительным, schema_version > 0, content — JSON object. Точные JSONB-контракты content и tuning остаются открытыми.
+- **Согласовано при аудите `tabs`:** `content` использует Tab Content v1 (`json_schemas/tab-content-v1.schema.json`), а `tuning` — Tuning v1 (`json_schemas/tab-tuning-v1.schema.json`). Корень content содержит `schema_version`, `time_signature`, `measures`; такты содержат `notes`, `chords`, `strumming`. Позиции и длительности измеряются в четвертных долях. `content.schema_version` обязан совпадать с колонкой. Строй содержит открытые MIDI pitch струн и capo; Go проверяет уникальность номеров струн и соответствие нот строю.
 - **Согласовано при аудите `tabs`:** `created_at` и `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; PostgreSQL задаёт время создания, триггер обновляет updated_at при UPDATE.
 - Отдельный индекс по `tabs.job_id` не нужен: UNIQUE constraint уже создаёт индекс.
 - В MVP Tabs доступны для просмотра и тренировок; редактирование — post-MVP.
 - JSONB используется для содержимого Tab и подробных результатов тренировки.
 - Training results хранятся в `training_sessions`; отдельная `training_events` не создаётся в MVP.
 - **Согласовано при аудите `training_sessions`:** `accuracy NUMERIC(5,2)` в диапазоне 0–100; `duration_sec > 0`; `schema_version > 0` с DEFAULT 1.
-- **Согласовано при аудите `training_sessions`:** `note_results JSONB NOT NULL` и `segment_results JSONB NULL`; оба значения, если заданы, должны быть JSON-массивами. Точные JSONB-контракты проверяет Go и версионирует через `schema_version`.
+- **Согласовано при аудите `training_sessions`:** `note_results` использует Training Note Results v1, `segment_results` — Training Segment Results v1; оба payload — JSON-массивы. `note_id` ссылается на ID ноты в Tab. Для пропущенной ноты played-поля и отклонения равны NULL; знаковые отклонения считаются как played minus expected. Сегменты содержат непрерывные диапазоны тактов и счётчики статусов. Go валидирует JSON Schema и семантические ограничения.
 - Удаление пользователя или Tab каскадно удаляет связанные TrainingSession; Go дополнительно проверяет, что Tab принадлежит указанному пользователю.
-- TrainingSession содержит подробные `note_results` и опциональные `segment_results` в JSONB.
+- TrainingSession содержит подробные `note_results` и опциональные `segment_results` в JSONB. `accuracy = correct_count / total_notes * 100`; общая точность рассчитывается по всем нотам.
 - Папки и Tabs связаны M:N через `folder_tabs`.
 - `folders.name` ограничено 100 символами, не может быть пустым или состоять только из пробелов; уникальность действует в пределах пользователя через `(user_id, name)`. **Согласовано:** уникальность имён папок регистрозависимая: `Rock`, `rock` и `ROCK` — разные имена. Используется обычный `UNIQUE (user_id, name)` без нормализации регистра.
 - Удаление папки удаляет только связи, а не сами Tabs.
@@ -113,7 +113,7 @@
 `users`, `profiles`, `refresh_sessions`, `email_verification_tokens`, `email_change_tokens`, `password_reset_tokens`, `jobs`, `job_artifacts`, `outbox_events`, `inbox_events`, `tabs`, `folders`, `folder_tabs`, `training_sessions`.
 
 ## Открытые вопросы
-- Точные JSONB-контракты и правила версионирования.
+- Поддержка следующих версий JSONB-контрактов при изменении форматов; v1 для MVP зафиксирована в `JSONB_Contracts.md` и `json_schemas/`.
 - Точный контракт событий Python ↔ Go и список типов артефактов.
 - Политика хранения/удаления отдельных Job artifacts и исходных аудио вне сценария удаления аккаунта.
 
