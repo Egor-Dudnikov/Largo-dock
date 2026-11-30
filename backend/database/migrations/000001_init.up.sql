@@ -138,7 +138,7 @@ COMMENT ON COLUMN refresh_sessions.user_id IS
     'Owner of the refresh session; references users(id) with ON DELETE CASCADE.';
 
 COMMENT ON CONSTRAINT fk_refresh_sessions_user ON refresh_sessions IS
-    'Deleting a user automatically deletes all of that user\'s refresh sessions.';
+    'Deleting a user automatically deletes all of that user''s refresh sessions.';
 
 COMMENT ON COLUMN refresh_sessions.revoked_at IS
     'NULL while the session is not revoked; Go sets the revocation timestamp on logout or password change.';
