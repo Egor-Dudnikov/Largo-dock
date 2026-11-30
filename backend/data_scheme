@@ -194,11 +194,18 @@ Table outbox_events {
   created_at timestamptz [not null, default: `now()`]
   published_at timestamptz
 
-  Indexes {
-    (aggregate_type, aggregate_id) [name: 'idx_outbox_aggregate']
+  checks {
+    `attempts >= 0` [name: 'chk_outbox_attempts']
+    `jsonb_typeof(payload) = 'object'` [name: 'chk_outbox_payload_object']
+    `(locked_by IS NULL AND locked_until IS NULL) OR (locked_by IS NOT NULL AND locked_until IS NOT NULL)` [name: 'chk_outbox_lock_pair']
   }
 
-  Note: 'Transactional Outbox. aggregate_id is polymorphic and intentionally has no FK. Events are published to RabbitMQ by a separate publisher.'
+  Indexes {
+    (aggregate_type, aggregate_id) [name: 'idx_outbox_aggregate']
+    (next_attempt_at, created_at) [name: 'idx_outbox_pending', note: 'WHERE published_at IS NULL']
+  }
+
+  Note: 'Transactional Outbox. aggregate_id is polymorphic and intentionally has no FK. Events are published to RabbitMQ by a separate publisher. The pending index is partial: WHERE published_at IS NULL.'
 }
 
 Table inbox_events {
