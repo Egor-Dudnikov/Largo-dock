@@ -191,6 +191,9 @@ COMMENT ON COLUMN email_verification_tokens.id IS
 COMMENT ON COLUMN email_verification_tokens.user_id IS
     'Owner of the token; references users(id) with ON DELETE CASCADE.';
 
+COMMENT ON COLUMN email_verification_tokens.token_hash IS
+    'Cryptographic hash of the verification token; plaintext token is never stored. Unique per row.';
+
 CREATE INDEX idx_email_verification_user
     ON email_verification_tokens(user_id);
 
