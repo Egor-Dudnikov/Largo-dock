@@ -116,6 +116,7 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - **Решение пользователя:** IP-адрес сессии в MVP не сохраняем; отдельное поле `ip_address` не добавляем.
 - **Согласовано пользователем:** `token_hash` хранится как `BYTEA NOT NULL UNIQUE`; PostgreSQL проверяет длину SHA-256-хэша ограничением `CHECK (octet_length(token_hash) = 32)`. Go вычисляет SHA-256 от refresh token и сохраняет 32 бинарных байта хэша.
 - **Согласовано пользователем:** `expires_at` должен быть позже `created_at`; ограничение PostgreSQL `CHECK (expires_at > created_at)` остаётся. Go рассчитывает `expires_at` на основе настроенного TTL refresh-сессии.
+- **Согласовано пользователем:** `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`. PostgreSQL автоматически задаёт время создания записи; Go не передаёт это поле при обычном создании refresh-сессии.
 
 ### Предварительная рекомендация по полю
 `device_info VARCHAR(255) NULL`. Значение формируется Go из доступных сведений о клиенте; отсутствие или невозможность определить сведения не мешает созданию сессии.
