@@ -438,7 +438,8 @@ SQL-структура проверена. Обнаруженное расхож
 - [x] Зафиксировать транзакционные границы Outbox/Inbox: Job + Outbox создаются атомарно; Inbox + изменение Job/создание Tab фиксируются до ACK.
 - [x] Зафиксировать deletion ledger и порядок восстановления из backup.
 - [x] Сверить CHECK constraints, индексы, PK/UNIQUE и FK DBML и PostgreSQL DDL.
-- [ ] Проверить миграции на чистой БД и повторном развёртывании.
+- [x] Подготовить начальную пару SQL-миграций golang-migrate (`000001_init.up.sql` / `000001_init.down.sql`) из согласованного DDL.
+- [ ] Проверить миграции на чистой БД, повторном развёртывании и disposable down.
 
 ## Найденные расхождения в текущих артефактах
 На момент текущей сверки критичных расхождений в перечне таблиц, CHECK constraints, индексах, PK/UNIQUE и FK между DBML и PostgreSQL DDL не осталось. Архитектурный документ синхронизирован с решениями MVP по refresh sessions, account deletion и отсутствию отдельных `training_events` / `security_audit_events`; `job_artifacts` добавлена в перечень таблиц.
