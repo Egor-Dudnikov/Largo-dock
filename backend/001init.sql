@@ -146,6 +146,9 @@ COMMENT ON INDEX idx_refresh_sessions_user IS
 CREATE INDEX idx_refresh_sessions_expires
     ON refresh_sessions(expires_at);
 
+COMMENT ON INDEX idx_refresh_sessions_expires IS
+    'Supports finding and cleaning up expired sessions across all rows, including revoked sessions.';
+
 CREATE INDEX idx_refresh_sessions_active
     ON refresh_sessions(user_id, expires_at)
     WHERE revoked_at IS NULL;
