@@ -134,11 +134,11 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
 - `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
 - **Согласовано пользователем:** `token_hash VARCHAR(255) NOT NULL UNIQUE`. Go генерирует случайный исходный токен и сохраняет в БД только его криптографический хэш; уникальное ограничение не допускает повторения хэша.
-- `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`.
+- **Согласовано пользователем:** `expires_at TIMESTAMPTZ NOT NULL`; Go рассчитывает момент истечения по настроенному TTL, PostgreSQL хранит абсолютный момент времени. `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`.
 - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 
 ### Ограничения и индексы
-- `CHECK (expires_at > created_at)` исключает токен с некорректным сроком действия.
+- `CHECK (expires_at > created_at)` исключает токен с некорректным сроком действия; ограничение сохранено.
 - `UNIQUE (token_hash)` не допускает повторного сохранения одного хэша.
 - `idx_email_verification_user(user_id)` поддерживает выборку токенов пользователя.
 - `uq_email_verification_active` — частичный UNIQUE-индекс по `user_id` с условием `used_at IS NULL AND revoked_at IS NULL`. Он обеспечивает не более одного неиспользованного и неотозванного токена на пользователя. Истёкший токен тоже блокирует создание нового, пока Go явно не отзовёт его.
