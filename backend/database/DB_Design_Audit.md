@@ -24,7 +24,7 @@
 | 6 | password_reset_tokens | Auth | Проверена |
 | 7 | jobs | Audio & Jobs | Проверена |
 | 8 | job_artifacts | Audio & Jobs | Проверена |
-| 9 | outbox_events | Platform / Audio & Jobs | Не проверена |
+| 9 | outbox_events | Platform / Audio & Jobs | Проверена |
 | 10 | inbox_events | Platform / Audio & Jobs | Не проверена |
 | 11 | tabs | Tabs & Library | Не проверена |
 | 12 | folders | Tabs & Library | Не проверена |
@@ -175,6 +175,34 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - `object_key UNIQUE` означает глобальную уникальность ключа в рамках таблицы.
 
 SQL и DBML синхронизированы; отдельный индекс по `job_id` удалён из обоих артефактов.
+
+## 9. outbox_events — проверена
+
+**Назначение:** transactional Outbox для надёжной публикации событий из PostgreSQL в RabbitMQ.
+
+### Проверенная структура и ограничения
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- `aggregate_type VARCHAR(50)`, `aggregate_id UUID` — тип и идентификатор агрегата; FK намеренно отсутствует, так как поле полиморфное.
+- `event_type VARCHAR(100)`, `payload JSONB NOT NULL`.
+- `attempts INTEGER NOT NULL DEFAULT 0`, CHECK `attempts >= 0`.
+- `next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` — время следующей попытки.
+- `locked_by` и `locked_until` nullable; CHECK требует, чтобы оба поля были либо NULL, либо NOT NULL.
+- `last_error TEXT NULL`.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `published_at TIMESTAMPTZ NULL`.
+- CHECK ограничивает `payload` JSON-объектом.
+
+### Индексы
+- `idx_outbox_aggregate(aggregate_type, aggregate_id)`.
+- `idx_outbox_pending(next_attempt_at, created_at) WHERE published_at IS NULL` — частичный индекс ожидающих публикации событий.
+
+### Правила publisher и lease
+- Publisher выбирает события в транзакции через `FOR UPDATE SKIP LOCKED`, записывает владельца lease и срок `locked_until`, затем фиксирует транзакцию.
+- Отправка в RabbitMQ выполняется вне транзакции PostgreSQL; `published_at` выставляется только после publisher confirm.
+- При фиксации результата publisher обязан проверить, что lease всё ещё принадлежит ему и не был перехвачен другим publisher. Условное обновление должно включать идентификатор владельца захвата (и, при необходимости, текущий lease token), например `WHERE id = $1 AND locked_by = $2`.
+- `locked_by` должен идентифицировать конкретный экземпляр/захват, а не только общий hostname или статическое имя процесса. Это защищает от устаревшего publisher после истечения lease.
+- Сбой после успешной отправки, но до отметки `published_at`, может привести к повторной доставке; потребитель обязан быть идемпотентным.
+
+SQL содержит ограничения и оба индекса; DBML синхронизирован с DDL. SQL-изменения не потребовались.
 
 ## 7. jobs — проверена
 
