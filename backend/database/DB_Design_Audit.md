@@ -25,7 +25,7 @@
 | 7 | jobs | Audio & Jobs | Проверена |
 | 8 | job_artifacts | Audio & Jobs | Проверена |
 | 9 | outbox_events | Platform / Audio & Jobs | Проверена |
-| 10 | inbox_events | Platform / Audio & Jobs | Не проверена |
+| 10 | inbox_events | Platform / Audio & Jobs | Проверена |
 | 11 | tabs | Tabs & Library | Не проверена |
 | 12 | folders | Tabs & Library | Не проверена |
 | 13 | folder_tabs | Tabs & Library | Не проверена |
@@ -175,6 +175,32 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - `object_key UNIQUE` означает глобальную уникальность ключа в рамках таблицы.
 
 SQL и DBML синхронизированы; отдельный индекс по `job_id` удалён из обоих артефактов.
+
+## 10. inbox_events — проверена
+
+**Назначение:** Inbox обеспечивает идемпотентную обработку повторно доставленных RabbitMQ-событий.
+
+### Проверенная структура
+- `consumer_name VARCHAR(100) NOT NULL` — стабильный идентификатор логического обработчика.
+- `event_id UUID NOT NULL` — исходный идентификатор события, сохраняемый producer при повторной публикации.
+- `aggregate_id UUID NOT NULL`, `event_type VARCHAR(100) NOT NULL`.
+- `processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+
+### Ключ и индексы
+- Составной PRIMARY KEY `(consumer_name, event_id)` обеспечивает дедупликацию отдельно для каждого логического consumer.
+- `idx_inbox_aggregate(aggregate_id)` поддерживает выборки событий по агрегату.
+- `idx_inbox_processed_at(processed_at)` поддерживает очистку старых записей.
+- FK на aggregate отсутствует намеренно: `aggregate_id` полиморфный.
+
+### Правила обработки
+- `consumer_name` — стабильное имя логического обработчика, общее для всех его реплик. Нельзя использовать hostname, PID или уникальное имя экземпляра: это нарушит дедупликацию между репликами.
+- Вставка Inbox, изменение Job и создание Tab для completed выполняются в одной PostgreSQL-транзакции.
+- Если INSERT конфликтует с PK, событие уже обработано этим consumer: бизнес-операции повторно не выполняются, сообщение подтверждается ACK.
+- RabbitMQ ACK отправляется только после успешного COMMIT. При ошибке транзакции сообщение не подтверждается.
+- Producer сохраняет тот же `event_id` при повторной публикации.
+- Записи Inbox хранятся 90 дней, затем автоматически очищаются.
+
+SQL и DBML согласованы; структурных изменений SQL не требуется.
 
 ## 9. outbox_events — проверена
 
