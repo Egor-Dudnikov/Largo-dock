@@ -6,6 +6,7 @@
 - [DB_Design_Audit.md](./DB_Design_Audit.md) — последовательный аудит таблиц, полей, ограничений, индексов и связей.
 - [DB_Design_Decisions.md](./DB_Design_Decisions.md) — реестр согласованных решений и открытых вопросов.
 - [JSONB_Contracts.md](./JSONB_Contracts.md) — описание версионированных JSONB-контрактов.
+- [MinIO_Lifecycle.md](./MinIO_Lifecycle.md) — хранение, доступ, cleanup, orphan reconciliation и восстановление объектов.
 - [json_schemas/](./json_schemas/) — JSON Schema v1 для Tab content, tuning и результатов тренировки.
 - [dbdiagram.dbml](./dbdiagram.dbml) — итоговая DBML-модель; будет добавлена после завершения аудита.
 - [schema.sql](./schema.sql) — PostgreSQL DDL; будет добавлен после завершения аудита.
