@@ -134,12 +134,13 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
 - `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
 - **Согласовано пользователем:** `token_hash VARCHAR(255) NOT NULL UNIQUE`. Go генерирует случайный исходный токен и сохраняет в БД только его криптографический хэш; уникальное ограничение не допускает повторения хэша.
-- **Согласовано пользователем:** `expires_at TIMESTAMPTZ NOT NULL`; Go рассчитывает момент истечения по настроенному TTL, PostgreSQL хранит абсолютный момент времени. **Согласовано:** `used_at TIMESTAMPTZ NULL` — NULL означает, что токен не использован; Go записывает timestamp успешного подтверждения в одной транзакции с обновлением `users.email_verified_at`. `revoked_at TIMESTAMPTZ NULL`.
-- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+- **Согласовано пользователем:** `expires_at TIMESTAMPTZ NOT NULL`; Go рассчитывает момент истечения по настроенному TTL, PostgreSQL хранит абсолютный момент времени. **Согласовано:** `used_at TIMESTAMPTZ NULL` — NULL означает, что токен не использован; Go записывает timestamp успешного подтверждения в одной транзакции с обновлением `users.email_verified_at`. `revoked_at TIMESTAMPTZ NULL` — NULL означает, что токен не отозван; Go записывает время отзыва при повторной отправке письма.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` — время создания задаёт PostgreSQL.
 
 ### Ограничения и индексы
 - `CHECK (expires_at > created_at)` исключает токен с некорректным сроком действия; ограничение сохранено.
 - `UNIQUE (token_hash)` не допускает повторного сохранения одного хэша.
+- `created_at DEFAULT NOW()` задаёт время создания на стороне PostgreSQL.
 - `idx_email_verification_user(user_id)` поддерживает выборку токенов пользователя.
 - `uq_email_verification_active` — частичный UNIQUE-индекс по `user_id` с условием `used_at IS NULL AND revoked_at IS NULL`. Он обеспечивает не более одного неиспользованного и неотозванного токена на пользователя. Истёкший токен тоже блокирует создание нового, пока Go явно не отзовёт его.
 
