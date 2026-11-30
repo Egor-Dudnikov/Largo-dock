@@ -59,7 +59,10 @@ CREATE TABLE users (
         CHECK (
             email = LOWER(BTRIM(email))
             AND LENGTH(email) > 0
-        )
+        ),
+
+    CONSTRAINT chk_users_active_email_verified
+        CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 );
 
 CREATE TRIGGER trg_users_updated_at
@@ -87,7 +90,10 @@ CREATE TABLE profiles (
         ON DELETE CASCADE,
 
     CONSTRAINT chk_profiles_display_name
-        CHECK (LENGTH(BTRIM(display_name)) > 0)
+        CHECK (LENGTH(BTRIM(display_name)) > 0),
+
+    CONSTRAINT chk_profiles_display_name_trimmed
+        CHECK (display_name = BTRIM(display_name))
 );
 
 CREATE TRIGGER trg_profiles_updated_at
