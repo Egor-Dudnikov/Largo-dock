@@ -434,7 +434,7 @@ SQL-структура проверена. Обнаруженное расхож
 - [x] Проверить каскадное удаление и cross-user ownership; проверки владельца Folder/Tab и TrainingSession выполняются Go.
 - [x] Сверить индексы с основными сценариями выборки, ограничения UNIQUE и каскадного удаления.
 - [x] Согласовать и зафиксировать JSONB-контракты v1 для Tab, tuning и TrainingSession.
-- [ ] Проверить lifecycle объектов MinIO.
+- [x] Зафиксировать MinIO lifecycle: приватные buckets, retention, shared audio key для retry, Job/avatar cleanup, orphan reconciliation и restore-safe account deletion.
 - [x] Зафиксировать транзакционные границы Outbox/Inbox: Job + Outbox создаются атомарно; Inbox + изменение Job/создание Tab фиксируются до ACK.
 - [x] Зафиксировать deletion ledger и порядок восстановления из backup.
 - [x] Сверить CHECK constraints, индексы, PK/UNIQUE и FK DBML и PostgreSQL DDL.
