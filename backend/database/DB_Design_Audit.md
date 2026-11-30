@@ -133,7 +133,7 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 ### Проверенная структура
 - `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
 - `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
-- `token_hash VARCHAR(255) NOT NULL UNIQUE` — хранится хэш токена, исходный токен в БД не сохраняется.
+- **Согласовано пользователем:** `token_hash VARCHAR(255) NOT NULL UNIQUE`. Go генерирует случайный исходный токен и сохраняет в БД только его криптографический хэш; уникальное ограничение не допускает повторения хэша.
 - `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`.
 - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 
