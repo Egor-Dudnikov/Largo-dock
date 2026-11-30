@@ -23,7 +23,7 @@
 | 5 | email_change_tokens | Auth | Не проверена |
 | 6 | password_reset_tokens | Auth | Проверена |
 | 7 | jobs | Audio & Jobs | Проверена |
-| 8 | job_artifacts | Audio & Jobs | Не проверена |
+| 8 | job_artifacts | Audio & Jobs | Проверена |
 | 9 | outbox_events | Platform / Audio & Jobs | Не проверена |
 | 10 | inbox_events | Platform / Audio & Jobs | Не проверена |
 | 11 | tabs | Tabs & Library | Не проверена |
@@ -149,6 +149,32 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - При успешном подтверждении Go проверяет хэш, срок действия, `used_at` и `revoked_at`, затем помечает токен использованным и подтверждает email пользователя в согласованной транзакции.
 
 Таблица проверена; дополнительных структурных проблем в SQL не выявлено.
+
+## 8. job_artifacts — проверена
+
+**Назначение:** хранит метаданные выходных файлов, созданных при обработке Job; сами файлы находятся в MinIO.
+
+### Проверенная структура
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- `job_id UUID NOT NULL` — FK на `jobs(id) ON DELETE CASCADE`.
+- `artifact_type VARCHAR(50) NOT NULL`; допустимые значения пока контролирует Go, точный каталог типов остаётся открытым.
+- `object_key TEXT NOT NULL UNIQUE` — уникальный ключ объекта в MinIO.
+- `content_type VARCHAR(100) NOT NULL`.
+- `size_bytes BIGINT NOT NULL CHECK (size_bytes > 0)`.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+
+### Индексы
+- `idx_job_artifacts_job_created(job_id, created_at)` — получение артефактов Job в порядке времени.
+- Отдельный `idx_job_artifacts_job_id(job_id)` удалён как избыточный: составной индекс с `job_id` первым подходит и для запросов только по этому полю.
+- UNIQUE по `object_key` создаёт уникальный индекс.
+
+### Границы ответственности Go и MinIO
+- Python сохраняет бинарные артефакты в MinIO; Go сохраняет и выдаёт их метаданные.
+- Удаление Job каскадно удаляет metadata из PostgreSQL, но само по себе не удаляет объект MinIO. Очистка объектов должна выполняться отдельным идемпотентным workflow до удаления записей Job/аккаунта.
+- При удалении аккаунта необходимо собрать object keys из `job_artifacts` наряду с исходными `audio_object_key` из jobs.
+- `object_key UNIQUE` означает глобальную уникальность ключа в рамках таблицы.
+
+SQL и DBML синхронизированы; отдельный индекс по `job_id` удалён из обоих артефактов.
 
 ## 7. jobs — проверена
 
