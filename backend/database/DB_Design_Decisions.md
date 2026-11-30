@@ -60,7 +60,7 @@
 - Отметка `published_at` выполняется только при условии, что lease всё ещё принадлежит текущему publisher; `locked_by` должен однозначно идентифицировать конкретный экземпляр/захват, чтобы устаревший publisher не мог подтвердить событие после передачи lease другому экземпляру.
 - Outbox pending index: `(next_attempt_at, created_at) WHERE published_at IS NULL`; `payload` — JSON object, `attempts >= 0`, `locked_by` и `locked_until` должны быть заполнены парно.
 - Inbox insert, Job update и создание Tab для completed выполняются в одной PostgreSQL-транзакции; ACK — после COMMIT.
-- Inbox deduplication key: `(consumer_name, event_id)`.
+- Inbox deduplication key: `(consumer_name, event_id)`; `consumer_name` — стабильная идентичность логического обработчика, общая для всех реплик, не hostname/PID/имя экземпляра.
 - Python сохраняет исходный `event_id` при повторной публикации.
 - Inbox events хранятся 90 дней, затем очищаются автоматически.
 
