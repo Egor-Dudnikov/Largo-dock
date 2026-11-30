@@ -1,0 +1,3118 @@
+openapi: 3.1.0
+info:
+  title: Largo API
+  version: 1.0.0-oas3.1
+  summary: >-
+    REST API платформы Largo для изучения игры на гитаре с цифровым
+    транскрибингом.
+  description: >
+    HTTP API Go Backend (модульный монолит) для React-фронтенда. Охватывает
+    только **MVP**:
+
+    регистрацию и вход по email/password, генерацию табулатуры из MP3/WAV,
+    библиотеку табулатур,
+
+    сохранение результатов тренировок и профиль.
+
+
+
+
+    ## Общие соглашения
+
+
+    **Базовый путь.** Все маршруты версионируются: `/api/v1`. Пути ниже указаны
+    относительно него.
+
+
+    **Формат.** JSON (`application/json`, UTF-8), кроме загрузки файлов
+    (`multipart/form-data`)
+
+    и SSE-потока (`text/event-stream`). Время в формате RFC 3339 (UTC).
+    Идентификаторы — UUID.
+
+
+    **Авторизация.** `Authorization: Bearer <access_token>` (JWT). Маршруты без
+    замка в Swagger UI —
+
+    публичные (`security: []`); все остальные закрыты по умолчанию. Роль одна:
+    `user`.
+
+
+    **Владение ресурсами.** Пользователь видит и изменяет только свои Job, Tab,
+    папки и тренировки.
+
+    Чужой и несуществующий ресурс неразличимы: в обоих случаях `404 NOT_FOUND`.
+
+
+    **Ошибки.** Единый формат `application/problem+json` (RFC 9457) с
+    машиночитаемым полем `code`.
+
+    Клиент ветвится по `code`, а не по тексту `title`/`detail`. Каждый ответ
+    содержит заголовок
+
+    `X-Request-ID` — его нужно указывать при обращении в поддержку.
+
+
+    **Пагинация.** Курсорная: `limit` (1–100, по умолчанию 20) и непрозрачный
+    `cursor`.
+
+    Ответ — `{ items, next_cursor }`; `next_cursor = null` означает конец
+    списка.
+
+
+    **Идемпотентность.** Необязательный заголовок `Idempotency-Key` (до 128
+    символов) поддерживают
+
+    операции создания Job. Повтор с тем же ключом и теми же данными возвращает
+    исходный ответ,
+
+    с другими данными — `409 IDEMPOTENCY_CONFLICT`.
+
+
+    ## Статусы и прогресс обработки
+
+
+    Асинхронная генерация табулатуры — это Job с машиной состояний
+
+    `pending → queued → processing → completed | failed`. HTTP-запрос не ждёт
+    ML: загрузка возвращает
+
+    `202 Accepted` и `job_id`. Состоянием Job владеет Go; Python только
+    публикует события.
+
+
+    Клиент получает статус двумя способами:
+
+
+    1. **SSE** `GET /jobs/{job_id}/events` — основной способ (прогресс и
+    завершение в реальном времени).
+
+    2. **Snapshot** `GET /jobs/{job_id}` — актуальное состояние; fallback и
+    способ восстановиться
+       после разрыва соединения.
+
+    Семантика `progress`: целое 0–100, не убывает; `null` пока Job в
+    `pending`/`queued`;
+
+    при `completed` равно 100; при `failed` сохраняет последнее значение.
+
+
+    ## Параметры, которые ещё нужно подтвердить
+
+
+    Значения ниже предложены как разумные по умолчанию и помечены `x-proposed:
+    true`. Они не
+
+    зафиксированы в архитектурной документации и могут быть изменены без смены
+    контракта:
+
+    лимит размера (50 МБ) и длительности (7 мин) аудио, требования к паролю,
+    формат и размер аватара,
+
+    TTL access/refresh-токенов, интервал heartbeat SSE, набор значений
+    `difficulty`.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Локальная разработка
+  - url: https://api.largo.example/api/v1
+    description: Production (адрес-заглушка, заменить при деплое)
+tags:
+  - name: Auth
+    description: >-
+      Регистрация, вход, подтверждение email, сессии и восстановление доступа.
+      Только email/password.
+  - name: Profile
+    description: Профиль текущего пользователя, аватар, смена email, удаление аккаунта.
+  - name: Audio & Jobs
+    description: >-
+      Загрузка аудио, асинхронные Job генерации, статусы, прогресс (SSE) и
+      артефакты.
+  - name: Tabs
+    description: >-
+      Результат генерации — табулатура. Каждая завершённая Job даёт не более
+      одной Tab (связь Job к Tab — 1 к 0..1).
+  - name: Library
+    description: Библиотека табулатур пользователя — папки, поиск и сортировка.
+  - name: Training
+    description: >-
+      Сохранение итогов тренировки, история и статистика. Оценка игры
+      выполняется на фронтенде.
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      operationId: register
+      summary: Регистрация по email и паролю
+      description: >
+        Создаёт аккаунт в статусе `pending_verification` и отправляет письмо с
+        одноразовым токеном
+
+        подтверждения. До подтверждения email войти нельзя. Email нормализуется
+        (trim + lower case).
+
+        Профиль создаётся вместе с аккаунтом; если `display_name` не передан,
+        берётся часть email до `@`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Аккаунт создан, письмо с подтверждением отправлено.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredUser'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/verify-email:
+    post:
+      tags:
+        - Auth
+      operationId: verifyEmail
+      summary: Подтверждение email по токену из письма
+      description: >-
+        Токен одноразовый и ограниченный по сроку. После успеха аккаунт
+        становится `active`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionTokenRequest'
+      responses:
+        '204':
+          description: Email подтверждён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/ActionTokenInvalid'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/verify-email/resend:
+    post:
+      tags:
+        - Auth
+      operationId: resendVerificationEmail
+      summary: Повторно отправить письмо с подтверждением
+      description: >
+        Предыдущий активный токен отзывается, выпускается новый. Ответ всегда
+        `202`, независимо от того,
+
+        существует ли аккаунт и подтверждён ли он, — чтобы не раскрывать наличие
+        email в системе.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Если аккаунт существует и не подтверждён, письмо отправлено.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      operationId: login
+      summary: Вход
+      description: >
+        Проверяет пароль и выдаёт пару access/refresh токенов. Допускается не
+        более 5 активных
+
+        refresh-сессий на пользователя. Ротация refresh-токена в MVP не
+        используется.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успешный вход.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          description: Неверная пара email/пароль (`INVALID_CREDENTIALS`).
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                code: INVALID_CREDENTIALS
+                detail: Неверный email или пароль.
+                request_id: 8d1a3c1e-6a9b-4c1b-9d5e-3a4b6f0c2a11
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/refresh:
+    post:
+      tags:
+        - Auth
+      operationId: refreshAccessToken
+      summary: Получить новый access token
+      description: >
+        Выдаёт новый access token по действующему refresh token. Refresh token
+        **не ротируется** и остаётся
+
+        прежним до истечения срока или отзыва. Клиент вызывает метод при `401
+        TOKEN_EXPIRED`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Новый access token.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '401':
+          description: >-
+            Refresh token неизвестен, просрочен или отозван
+            (`REFRESH_TOKEN_INVALID`). Нужен повторный вход.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/logout:
+    post:
+      tags:
+        - Auth
+      operationId: logout
+      summary: Выход (отзыв refresh-сессии)
+      description: >
+        Отзывает сессию, соответствующую переданному refresh token. Маршрут
+        публичный, чтобы выйти можно
+
+        было и с просроченным access token. Операция идемпотентна: неизвестный
+        токен тоже даёт `204`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: Сессия отозвана.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/password/forgot:
+    post:
+      tags:
+        - Auth
+      operationId: forgotPassword
+      summary: Запросить восстановление доступа
+      description: >
+        Отправляет письмо с одноразовым токеном сброса пароля. Предыдущий
+        активный токен отзывается.
+
+        Ответ всегда `202`, чтобы не раскрывать наличие email в системе.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Если аккаунт существует, письмо отправлено.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/password/reset:
+    post:
+      tags:
+        - Auth
+      operationId: resetPassword
+      summary: Задать новый пароль по токену из письма
+      description: После успеха **все** активные refresh-сессии пользователя отзываются.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '204':
+          description: Пароль изменён, сессии отозваны.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/ActionTokenInvalid'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/email-change/confirm:
+    post:
+      tags:
+        - Auth
+      operationId: confirmEmailChange
+      summary: Подтвердить смену email по токену из письма на новый адрес
+      description: >
+        Токен приходит на **новый** адрес. Go атомарно проверяет уникальность и
+        переключает основной email.
+
+        До подтверждения основным остаётся текущий email. Маршрут публичный:
+        ссылка открывается из почты.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionTokenRequest'
+      responses:
+        '204':
+          description: Основной email изменён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/ActionTokenInvalid'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/me:
+    get:
+      tags:
+        - Profile
+      operationId: getMyProfile
+      summary: Получить собственный профиль
+      responses:
+        '200':
+          description: Профиль текущего пользователя.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Profile
+      operationId: updateMyProfile
+      summary: Изменить отображаемое имя
+      description: >-
+        Email здесь не меняется — для него отдельный поток `POST
+        /users/me/email-change`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Профиль обновлён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/me/avatar:
+    put:
+      tags:
+        - Profile
+      operationId: putMyAvatar
+      summary: Загрузить или заменить аватар
+      description: >
+        Допустимые форматы и размер: PNG, JPEG или WebP, до 2 МБ (`x-proposed`).
+        Формат проверяется по
+
+        фактической сигнатуре файла. Файл хранится в приватном bucket
+        `largo-{env}-avatars`; клиент получает
+
+        короткоживущий presigned URL в `avatar_url` профиля.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Изображение аватара.
+            encoding:
+              file:
+                contentType: image/png, image/jpeg, image/webp
+      responses:
+        '200':
+          description: Аватар сохранён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-proposed: true
+    delete:
+      tags:
+        - Profile
+      operationId: deleteMyAvatar
+      summary: Удалить аватар
+      description: 'Идемпотентно: если аватара нет, ответ тоже `204`.'
+      responses:
+        '204':
+          description: Аватар удалён.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/me/email-change:
+    post:
+      tags:
+        - Profile
+      operationId: requestEmailChange
+      summary: Запросить смену email
+      description: >
+        Новый адрес сохраняется как ожидающий подтверждения (`pending_email`),
+        на него уходит письмо с токеном.
+
+        До подтверждения основным остаётся текущий email. Предыдущий активный
+        токен смены отзывается.
+
+        Требуется повторное подтверждение личности текущим паролем. Завершается
+        вызовом
+
+        `POST /auth/email-change/confirm`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+      responses:
+        '202':
+          description: Письмо с подтверждением отправлено на новый адрес.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/me/deletion:
+    post:
+      tags:
+        - Profile
+      operationId: requestAccountDeletion
+      summary: Запустить удаление аккаунта
+      description: >
+        Переводит аккаунт в `deletion_pending`, блокирует новые операции и
+        отзывает refresh-сессии. Затем
+
+        выполняется необратимое удаление данных (hard delete) и очистка MinIO.
+        Это асинхронный процесс:
+
+        ответ `202` означает, что удаление принято. Требуется текущий пароль.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmRequest'
+      responses:
+        '202':
+          description: Удаление принято.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /audio/upload:
+    post:
+      tags:
+        - Audio & Jobs
+      operationId: uploadAudio
+      summary: Загрузить аудио и создать Job генерации табулатуры
+      description: >
+        Принимаются только **MP3 и WAV** (YouTube и любые URL не поддерживаются
+        в MVP).
+
+        Go проверяет размер, фактическую сигнатуру файла (не доверяя
+        `Content-Type` и расширению) и длительность,
+
+        сохраняет оригинал в приватный bucket под server-generated ключом, в
+        одной транзакции создаёт Job
+
+        и outbox-событие и возвращает `202 Accepted`. ML выполняется асинхронно
+        — дальше следите за Job
+
+        через SSE или snapshot.
+
+
+        Лимиты (`x-proposed`): размер файла до 50 МБ, длительность до 7 минут.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadAudioRequest'
+            encoding:
+              file:
+                contentType: audio/mpeg, audio/wav, audio/x-wav
+      responses:
+        '202':
+          description: Файл принят, Job создана.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            Location:
+              description: URL snapshot созданной Job.
+              schema:
+                type: string
+                examples:
+                  - /api/v1/jobs/3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-proposed: true
+  /jobs:
+    get:
+      tags:
+        - Audio & Jobs
+      operationId: listJobs
+      summary: Список своих Job
+      description: Сортировка — от новых к старым (`created_at DESC`).
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Фильтр по статусу.
+          schema:
+            $ref: '#/components/schemas/JobStatus'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Страница Job.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /jobs/{job_id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags:
+        - Audio & Jobs
+      operationId: getJob
+      summary: Snapshot статуса Job
+      description: >
+        Актуальное состояние Job. Используется как fallback к SSE и для
+        восстановления состояния после
+
+        переподключения. Когда `status = completed`, поле `tab_id` указывает на
+        готовую табулатуру.
+      responses:
+        '200':
+          description: Состояние Job.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /jobs/{job_id}/events:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags:
+        - Audio & Jobs
+      operationId: streamJobEvents
+      summary: SSE-поток статуса и прогресса Job
+      description: >
+        Server-Sent Events: прогресс и завершение генерации в реальном времени.
+
+
+        **Авторизация.** Нужен заголовок `Authorization: Bearer`, а нативный
+        `EventSource` в браузере
+
+        заголовки задавать не умеет. Поэтому клиент использует SSE поверх
+        `fetch`
+
+        (например, `@microsoft/fetch-event-source`). Токен в query-параметре
+        **не принимается**,
+
+        чтобы он не попадал в логи.
+
+
+        **Типы событий** (поле `event:`, данные — JSON в `data:`):
+
+
+        | event | data | когда |
+
+        |---|---|---|
+
+        | `snapshot` | `Job` | всегда первым сообщением после подключения |
+
+        | `progress` | `JobProgressEvent` | смена статуса `queued`/`processing`
+        или рост `progress` |
+
+        | `completed` | `JobCompletedEvent` | Job завершена, табулатура готова;
+        поток закрывается |
+
+        | `failed` | `JobFailedEvent` | Job завершилась ошибкой; поток
+        закрывается |
+
+
+        **Heartbeat.** Каждые 15 секунд (`x-proposed`) сервер шлёт комментарий
+        `: ping`, чтобы прокси не
+
+        закрывали простаивающее соединение.
+
+
+        **Переподключение.** Первым сообщением всегда приходит `snapshot`,
+        поэтому `Last-Event-ID`
+
+        не нужен и сервером игнорируется. Если Job уже в терминальном статусе,
+        сервер отправляет `snapshot`
+
+        и закрывает поток. Клиент переподключается с экспоненциальной паузой
+        (рекомендуемый `retry: 3000`)
+
+        и при `401` сначала обновляет access token через `/auth/refresh`.
+      responses:
+        '200':
+          description: Поток событий.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              description: Всегда `no-cache`.
+              schema:
+                type: string
+                const: no-cache
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  Поток SSE-сообщений. Структура `data` каждого типа события
+                  описана в `x-sse-events`.
+              example: >
+                event: snapshot
+
+                data:
+                {"id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"queued","progress":null,"tab_id":null}
+
+
+                event: progress
+
+                data:
+                {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"processing","progress":35}
+
+
+                : ping
+
+
+                event: completed
+
+                data:
+                {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"completed","progress":100,"tab_id":"b7a1c0de-2f43-4d0e-8a35-5d1f9e6c7b20"}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-sse-events:
+        snapshot:
+          $ref: '#/components/schemas/Job'
+        progress:
+          $ref: '#/components/schemas/JobProgressEvent'
+        completed:
+          $ref: '#/components/schemas/JobCompletedEvent'
+        failed:
+          $ref: '#/components/schemas/JobFailedEvent'
+  /jobs/{job_id}/retry:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      tags:
+        - Audio & Jobs
+      operationId: retryJob
+      summary: Повторить неудавшуюся генерацию
+      description: >
+        Старая Job не изменяется: создаётся **новая** Job с `parent_job_id`,
+        указывающим на исходную.
+
+        Исходное аудио переиспользуется и повторно не загружается. Доступно
+        только для Job в статусе `failed`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Новая Job создана.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            Location:
+              description: URL snapshot новой Job.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /jobs/{job_id}/tab:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags:
+        - Audio & Jobs
+        - Tabs
+      operationId: getJobTab
+      summary: Итоговая табулатура Job
+      description: >
+        Возвращает единственную Tab, созданную этой Job. Пока Job не
+        `completed`, возвращается
+
+        `409 JOB_NOT_COMPLETED`. Если Job `completed`, но Tab удалена
+        пользователем, — `404`.
+      responses:
+        '200':
+          description: Табулатура.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tab'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /jobs/{job_id}/artifacts:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags:
+        - Audio & Jobs
+      operationId: listJobArtifacts
+      summary: Артефакты Job (стемы, экспорты) со ссылками для скачивания
+      description: >
+        Для каждого артефакта выдаётся **presigned URL** со сроком жизни 5
+        минут. Ссылка выдаётся только после
+
+        проверки владельца, нигде не сохраняется и не логируется; за новой
+        ссылкой нужно повторить запрос.
+
+        Если у Job пока нет артефактов, список пуст.
+      responses:
+        '200':
+          description: Список артефактов.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tabs:
+    get:
+      tags:
+        - Tabs
+        - Library
+      operationId: listTabs
+      summary: Библиотека табулатур — список, поиск, сортировка
+      description: >
+        Все табулатуры пользователя. Каждая завершённая Job сохраняет Tab в
+        библиотеке автоматически.
+
+        Содержимое (`content`) в списке не возвращается — только метаданные.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Поиск по названию (подстрока, без учёта регистра).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: folder_id
+          in: query
+          required: false
+          description: Показать только табулатуры из этой папки.
+          schema:
+            type: string
+            format: uuid
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - created_at
+              - updated_at
+              - title
+            default: created_at
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Страница табулатур.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TabPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tabs/{tab_id}:
+    parameters:
+      - $ref: '#/components/parameters/TabId'
+    get:
+      tags:
+        - Tabs
+      operationId: getTab
+      summary: Получить табулатуру с содержимым
+      description: >
+        Возвращает Tab Content v1 и Tuning v1 — документ, который читает
+        интерактивный плеер и режим изучения.
+
+        Если `bpm = null`, режим тренировки недоступен (контракт v1 не
+        поддерживает карту темпа).
+      responses:
+        '200':
+          description: Табулатура.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tab'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Tabs
+      operationId: updateTab
+      summary: Переименовать табулатуру
+      description: >
+        Меняется только `title`. Ручное редактирование содержимого (`content`) в
+        MVP не подтверждено
+
+        и в контракт не входит.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTabRequest'
+      responses:
+        '200':
+          description: Табулатура обновлена (без `content`).
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TabSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Tabs
+      operationId: deleteTab
+      summary: Удалить табулатуру
+      description: >
+        Удаляет Tab, связи с папками и связанные тренировки (каскадно). Job и
+        исходное аудио **не удаляются**.
+      responses:
+        '204':
+          description: Табулатура удалена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /library/folders:
+    get:
+      tags:
+        - Library
+      operationId: listFolders
+      summary: Список папок
+      description: >-
+        Папки пользователя, отсортированные по имени. Папок немного, поэтому без
+        пагинации.
+      responses:
+        '200':
+          description: Папки.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Library
+      operationId: createFolder
+      summary: Создать папку
+      description: >-
+        Имя уникально в пределах пользователя **с учётом регистра**: `Rock` и
+        `rock` — разные папки.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderNameRequest'
+      responses:
+        '201':
+          description: Папка создана.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /library/folders/{folder_id}:
+    parameters:
+      - $ref: '#/components/parameters/FolderId'
+    patch:
+      tags:
+        - Library
+      operationId: renameFolder
+      summary: Переименовать папку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderNameRequest'
+      responses:
+        '200':
+          description: Папка переименована.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Library
+      operationId: deleteFolder
+      summary: Удалить папку
+      description: >-
+        Удаляются только папка и связи с табулатурами. Сами табулатуры остаются
+        в библиотеке.
+      responses:
+        '204':
+          description: Папка удалена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /library/folders/{folder_id}/tabs/{tab_id}:
+    parameters:
+      - $ref: '#/components/parameters/FolderId'
+      - $ref: '#/components/parameters/TabId'
+    put:
+      tags:
+        - Library
+      operationId: addTabToFolder
+      summary: Добавить табулатуру в папку
+      description: >-
+        Идемпотентно. Папка и табулатура должны принадлежать текущему
+        пользователю; табулатура может лежать в нескольких папках.
+      responses:
+        '204':
+          description: Табулатура в папке.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Library
+      operationId: removeTabFromFolder
+      summary: Убрать табулатуру из папки
+      description: Идемпотентно. Сама табулатура не удаляется.
+      responses:
+        '204':
+          description: Табулатуры нет в папке.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /training/sessions:
+    post:
+      tags:
+        - Training
+      operationId: createTrainingSession
+      summary: Сохранить итоги тренировки
+      description: >
+        Принимает результаты, посчитанные на фронтенде (микрофон, onset/pitch,
+        DTW и скоринг выполняются в браузере).
+
+        Сырое аудио с микрофона на сервер **не отправляется**.
+
+
+        Go не доверяет клиенту: проверяет JSON Schema и семантику (существование
+        `note_id` в табулатуре,
+
+        ровно одна запись на каждую играбельную ноту, границы тактов сегментов,
+        арифметика счётчиков) и
+
+        **сам вычисляет** общую `accuracy` как `correct / total × 100` по всем
+        нотам (не как среднее по сегментам).
+
+        `user_id` берётся из токена, `id` сессии генерирует сервер.
+
+
+        В ответе возвращаются `previous_accuracy` и `accuracy_delta` — сравнение
+        с предыдущей попыткой
+
+        на той же табулатуре.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTrainingSessionRequest'
+      responses:
+        '201':
+          description: Сессия сохранена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingSessionCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags:
+        - Training
+      operationId: listTrainingSessions
+      summary: История тренировок
+      description: >-
+        Сортировка — от новых к старым. Подробные результаты по нотам в списке
+        не возвращаются.
+      parameters:
+        - name: tab_id
+          in: query
+          required: false
+          description: Показать только тренировки по этой табулатуре.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Страница сессий.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingSessionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /training/sessions/{session_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags:
+        - Training
+      operationId: getTrainingSession
+      summary: Подробные результаты одной тренировки
+      description: >-
+        Включает `note_results` и `segment_results` — по ним фронтенд рисует
+        разбор ошибок.
+      responses:
+        '200':
+          description: Сессия с результатами.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /training/stats:
+    get:
+      tags:
+        - Training
+      operationId: getTrainingStats
+      summary: Статистика тренировок
+      description: >-
+        Агрегаты по всем тренировкам пользователя или по одной табулатуре, если
+        передан `tab_id`.
+      parameters:
+        - name: tab_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Статистика.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Access token (JWT). Middleware проверяет подпись, срок, issuer и
+        audience и формирует principal
+
+        (`user_id`, роль, id сессии). Время жизни — настраиваемое
+        (`x-proposed`).
+  parameters:
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TabId:
+      name: tab_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FolderId:
+      name: folder_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Размер страницы.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Непрозрачный курсор из `next_cursor` предыдущего ответа.
+      schema:
+        type: string
+        maxLength: 512
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >
+        Уникальный ключ операции (рекомендуется UUID). Защищает от дублей Job
+        при повторной отправке запроса
+
+        после обрыва соединения.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  headers:
+    RequestId:
+      description: Идентификатор запроса для трассировки и обращения в поддержку.
+      schema:
+        type: string
+        format: uuid
+    RetryAfter:
+      description: Через сколько секунд можно повторить запрос.
+      schema:
+        type: integer
+        minimum: 1
+  responses:
+    BadRequest:
+      description: >
+        Запрос синтаксически некорректен: битый JSON, неверный тип параметра,
+        неверный `cursor` (`BAD_REQUEST`).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ActionTokenInvalid:
+      description: >
+        Одноразовый токен из письма неизвестен, просрочен, уже использован или
+        отозван (`ACTION_TOKEN_INVALID`).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: >
+        Нет, просрочен или недействителен access token. `TOKEN_EXPIRED` — нужно
+        обновить токен через
+
+        `/auth/refresh`; `TOKEN_INVALID` — нужен повторный вход.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        WWW-Authenticate:
+          description: Схема аутентификации (`Bearer`).
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            code: TOKEN_EXPIRED
+            detail: Срок действия access token истёк.
+            request_id: 8d1a3c1e-6a9b-4c1b-9d5e-3a4b6f0c2a11
+    Forbidden:
+      description: >
+        Личность подтверждена, но действие недоступно: `EMAIL_NOT_VERIFIED`
+        (email не подтверждён),
+
+        `ACCOUNT_DELETION_PENDING` (аккаунт удаляется, новые операции
+        заблокированы),
+
+        `INVALID_CURRENT_PASSWORD` (неверный текущий пароль при повторном
+        подтверждении личности).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: EMAIL_NOT_VERIFIED
+            detail: Подтвердите email, чтобы продолжить.
+            request_id: 8d1a3c1e-6a9b-4c1b-9d5e-3a4b6f0c2a11
+    NotFound:
+      description: >-
+        Ресурс не существует **или принадлежит другому пользователю**
+        (`NOT_FOUND`).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: >
+        Конфликт с текущим состоянием ресурса. Коды: `EMAIL_ALREADY_REGISTERED`,
+        `FOLDER_NAME_TAKEN`,
+
+        `JOB_NOT_COMPLETED` (Tab ещё не готова), `JOB_NOT_RETRYABLE` (повтор
+        возможен только для `failed`),
+
+        `TRAINING_UNAVAILABLE` (у табулатуры `bpm = null`),
+        `IDEMPOTENCY_CONFLICT`
+
+        (тот же `Idempotency-Key` с другими данными).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: JOB_NOT_COMPLETED
+            detail: Табулатура ещё не готова, текущий статус — processing.
+            request_id: 8d1a3c1e-6a9b-4c1b-9d5e-3a4b6f0c2a11
+    PayloadTooLarge:
+      description: >-
+        Тело запроса или файл больше допустимого (`FILE_TOO_LARGE`,
+        `PAYLOAD_TOO_LARGE`).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: >
+        Формат не поддерживается: не MP3/WAV для аудио или не PNG/JPEG/WebP для
+        аватара
+
+        (`UNSUPPORTED_AUDIO_FORMAT`, `UNSUPPORTED_IMAGE_FORMAT`). Проверяется
+        фактическая сигнатура файла, а не
+
+        расширение или `Content-Type`.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: >
+        Запрос корректен синтаксически, но не прошёл валидацию
+        (`VALIDATION_FAILED`) — детали в `errors[]`.
+
+        Отдельные коды: `AUDIO_TOO_LONG`, `INVALID_AUDIO` (файл повреждён или
+        кодек не поддерживается),
+
+        `UNSUPPORTED_SCHEMA_VERSION` (версия контракта JSON не поддерживается).
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: VALIDATION_FAILED
+            detail: Запрос содержит ошибки.
+            request_id: 8d1a3c1e-6a9b-4c1b-9d5e-3a4b6f0c2a11
+            errors:
+              - field: password
+                code: too_short
+                message: Пароль должен содержать не менее 8 символов.
+    TooManyRequests:
+      description: >-
+        Превышен rate limit (`RATE_LIMITED`). Повторить можно через
+        `Retry-After` секунд.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: >-
+        Внутренняя ошибка сервера (`INTERNAL_ERROR`). Подробности — в логах по
+        `request_id`.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: >
+        Зависимость недоступна (`SERVICE_UNAVAILABLE`): например, хранилище
+        файлов. Повторить позже,
+
+        для создания Job безопасно использовать `Idempotency-Key`.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: >-
+        Ошибка в формате RFC 9457 (Problem Details) с расширениями `code`,
+        `request_id`, `errors`.
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: URI типа проблемы. Пока `about:blank`.
+          default: about:blank
+        title:
+          type: string
+          description: Краткое название по HTTP-статусу.
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          description: >
+            Стабильный машиночитаемый код ошибки (UPPER_SNAKE_CASE). По нему
+            клиент определяет поведение и
+
+            выбирает локализованный текст. Полный перечень — в описаниях общих
+            ответов (`components.responses`).
+          examples:
+            - VALIDATION_FAILED
+            - NOT_FOUND
+            - TOKEN_EXPIRED
+        detail:
+          type: string
+          description: Человекочитаемое пояснение. Не для программного разбора.
+        request_id:
+          type: string
+          format: uuid
+          description: Совпадает с заголовком `X-Request-ID`.
+        errors:
+          type: array
+          description: Ошибки по отдельным полям (только для `VALIDATION_FAILED`).
+          items:
+            $ref: '#/components/schemas/FieldError'
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          description: Путь к полю (`password`, `note_results[3].status`).
+        code:
+          type: string
+          description: Код нарушения (`required`, `too_short`, `invalid_format`, ...).
+        message:
+          type: string
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          description: >-
+            Требования к паролю — `x-proposed`. Верхний предел защищает от DoS
+            на хешировании.
+          x-proposed: true
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Необязательно; по умолчанию — часть email до `@`.
+    RegisteredUser:
+      type: object
+      required:
+        - id
+        - email
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          description: Нормализованный (trim + lower case).
+        status:
+          type: string
+          const: pending_verification
+    ActionTokenRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: Одноразовый токен из письма.
+    EmailRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          format: password
+          maxLength: 128
+        device_info:
+          type: string
+          maxLength: 255
+          description: >-
+            Необязательная подпись устройства для списка сессий (например,
+            User-Agent).
+    TokenPair:
+      type: object
+      required:
+        - access_token
+        - refresh_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+          description: 'JWT для заголовка `Authorization: Bearer`.'
+        refresh_token:
+          type: string
+          description: >-
+            Непрозрачный токен. Сервер хранит только его SHA-256 хеш. Храните
+            безопасно.
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          description: Время жизни access token в секундах (`x-proposed`).
+          x-proposed: true
+    AccessToken:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+          maxLength: 512
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - new_password
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+    UserProfile:
+      type: object
+      required:
+        - id
+        - email
+        - pending_email
+        - email_verified_at
+        - display_name
+        - avatar_url
+        - avatar_url_expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          description: Основной email (используется для входа).
+        pending_email:
+          type:
+            - string
+            - 'null'
+          format: email
+          description: >-
+            Новый адрес, ожидающий подтверждения. `null`, если смена не
+            запрошена.
+        email_verified_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        avatar_url:
+          type:
+            - string
+            - 'null'
+          format: uri
+          description: >-
+            Presigned URL аватара со сроком жизни 5 минут. `null`, если аватара
+            нет.
+        avatar_url_expires_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - display_name
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            Без пробелов по краям; пустые и состоящие из пробелов значения
+            отклоняются.
+    EmailChangeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - new_email
+        - current_password
+      properties:
+        new_email:
+          type: string
+          format: email
+          maxLength: 320
+        current_password:
+          type: string
+          format: password
+          maxLength: 128
+    PasswordConfirmRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - current_password
+      properties:
+        current_password:
+          type: string
+          format: password
+          maxLength: 128
+    AccountDeletionAccepted:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          const: deletion_pending
+    UploadAudioRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Аудиофайл MP3 или WAV.
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Название табулатуры. По умолчанию — имя файла без расширения.
+    Difficulty:
+      type: string
+      enum:
+        - beginner
+        - advanced
+      default: beginner
+      description: >
+        Пресет сложности аппликатуры («Новичок» / «Опытный»): определяет веса
+        штрафов эргономики.
+
+        Набор значений — `x-proposed`.
+      x-proposed: true
+    JobStatus:
+      type: string
+      enum:
+        - pending
+        - queued
+        - processing
+        - completed
+        - failed
+      description: >
+        Машина состояний: `pending → queued → processing → completed | failed`.
+
+        `pending` — Job создана, команда ещё не опубликована; `queued` — команда
+        в очереди;
+
+        `processing` — Python-воркер обрабатывает; `completed` и `failed` —
+        терминальные.
+    JobProgress:
+      type:
+        - integer
+        - 'null'
+      minimum: 0
+      maximum: 100
+      description: >
+        Прогресс обработки в процентах. `null` для `pending`/`queued`; не
+        убывает; `100` при `completed`;
+
+        при `failed` — последнее достигнутое значение.
+    JobError:
+      type: object
+      required:
+        - code
+        - message
+      description: Причина неудачи Job. Заполнено только при `status = failed`.
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          description: >
+            Машиночитаемый код (до 50 символов). Предлагаемые значения:
+            `INVALID_AUDIO`, `NO_GUITAR_DETECTED`,
+
+            `PROCESSING_TIMEOUT`, `PROCESSING_FAILED`,
+            `RESULT_VALIDATION_FAILED`. Набор расширяемый:
+
+            клиент обязан обрабатывать неизвестный код как `PROCESSING_FAILED`.
+          examples:
+            - NO_GUITAR_DETECTED
+        message:
+          type: string
+          description: Пояснение для пользователя.
+    AudioInfo:
+      type: object
+      required:
+        - format
+        - size_bytes
+        - duration_sec
+      properties:
+        format:
+          type: string
+          enum:
+            - mp3
+            - wav
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+        duration_sec:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+    JobParameters:
+      type: object
+      additionalProperties: false
+      description: >-
+        Параметры генерации, зафиксированные при создании Job. Пустой объект
+        допустим.
+      properties:
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        title:
+          type: string
+          maxLength: 255
+    Job:
+      type: object
+      required:
+        - id
+        - status
+        - progress
+        - parent_job_id
+        - audio
+        - parameters
+        - error
+        - tab_id
+        - created_at
+        - updated_at
+        - started_at
+        - completed_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+        parent_job_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Исходная Job, если эта создана повтором (`/retry`).
+        audio:
+          $ref: '#/components/schemas/AudioInfo'
+        parameters:
+          $ref: '#/components/schemas/JobParameters'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/JobError'
+            - type: 'null'
+        tab_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Заполнено при `completed` (если Tab не удалена пользователем).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        started_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    JobAccepted:
+      type: object
+      required:
+        - job_id
+        - status
+        - created_at
+      description: >-
+        Ответ `202 Accepted` на создание Job. Полное состояние — `GET
+        /jobs/{job_id}`.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: pending
+        created_at:
+          type: string
+          format: date-time
+    JobPage:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    JobProgressEvent:
+      type: object
+      required:
+        - job_id
+        - status
+        - progress
+      description: Данные SSE-события `progress`.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - queued
+            - processing
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+    JobCompletedEvent:
+      type: object
+      required:
+        - job_id
+        - status
+        - progress
+        - tab_id
+      description: Данные SSE-события `completed`. После него поток закрывается.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: completed
+        progress:
+          type: integer
+          const: 100
+        tab_id:
+          type: string
+          format: uuid
+    JobFailedEvent:
+      type: object
+      required:
+        - job_id
+        - status
+        - progress
+        - error
+      description: Данные SSE-события `failed`. После него поток закрывается.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: failed
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+        error:
+          $ref: '#/components/schemas/JobError'
+    Artifact:
+      type: object
+      required:
+        - id
+        - artifact_type
+        - content_type
+        - size_bytes
+        - url
+        - expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        artifact_type:
+          type: string
+          maxLength: 50
+          description: >-
+            Тип артефакта (например, стем `guitar`, `bass`, `drums`, `vocals`
+            или экспорт). Набор расширяемый.
+        content_type:
+          type: string
+          maxLength: 100
+          examples:
+            - audio/wav
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+        url:
+          type: string
+          format: uri
+          description: Presigned GET URL, действует 5 минут.
+        expires_at:
+          type: string
+          format: date-time
+          description: Момент истечения `url`.
+        created_at:
+          type: string
+          format: date-time
+    ArtifactList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+    TabSummary:
+      type: object
+      required:
+        - id
+        - job_id
+        - title
+        - bpm
+        - schema_version
+        - created_at
+        - updated_at
+      description: Метаданные табулатуры без содержимого.
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_id:
+          type: string
+          format: uuid
+        title:
+          type:
+            - string
+            - 'null'
+          maxLength: 255
+        bpm:
+          type:
+            - number
+            - 'null'
+          exclusiveMinimum: 0
+          description: Темп. Если `null`, тренировка недоступна.
+        schema_version:
+          type: integer
+          minimum: 1
+          description: Версия контракта `content`; совпадает с `content.schema_version`.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Tab:
+      description: Табулатура с содержимым (Tab Content v1) и строем (Tuning v1).
+      allOf:
+        - $ref: '#/components/schemas/TabSummary'
+        - type: object
+          required:
+            - tuning
+            - content
+          properties:
+            tuning:
+              oneOf:
+                - $ref: '#/components/schemas/TabTuning'
+                - type: 'null'
+              description: >-
+                Обязателен для сгенерированных гитарных табулатур; без него нет
+                отображения на грифе и точной тренировки.
+            content:
+              $ref: '#/components/schemas/TabContent'
+    TabPage:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TabSummary'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    UpdateTabRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+    TabContent:
+      type: object
+      additionalProperties: false
+      description: >
+        Tab Content v1. `beat` и `duration_beats` измеряются в четвертных долях
+        от начала такта.
+
+        Длина такта = `numerator × 4 / denominator`.
+      required:
+        - schema_version
+        - time_signature
+        - measures
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        time_signature:
+          $ref: '#/components/schemas/TimeSignature'
+        measures:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Measure'
+    TimeSignature:
+      type: object
+      additionalProperties: false
+      required:
+        - numerator
+        - denominator
+      properties:
+        numerator:
+          type: integer
+          minimum: 1
+          maximum: 32
+        denominator:
+          type: integer
+          enum:
+            - 2
+            - 4
+            - 8
+            - 16
+    Measure:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - notes
+        - chords
+        - strumming
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          description: Порядковый номер такта; нумерация с 1, без пропусков.
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TabNote'
+        chords:
+          type: array
+          items:
+            $ref: '#/components/schemas/TabChord'
+        strumming:
+          type: array
+          items:
+            $ref: '#/components/schemas/TabStrum'
+    TabNote:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - beat
+        - duration_beats
+        - string_number
+        - fret
+        - pitch_midi
+        - role
+        - confidence
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            Стабильный идентификатор; на него ссылается `note_id` в результатах
+            тренировки.
+        beat:
+          type: number
+          minimum: 0
+        duration_beats:
+          type: number
+          exclusiveMinimum: 0
+        string_number:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: 'Нумерация с 1: первая струна — самая тонкая и высокая.'
+        fret:
+          type: integer
+          minimum: 0
+          maximum: 36
+        pitch_midi:
+          type: integer
+          minimum: 0
+          maximum: 127
+        role:
+          type: string
+          enum:
+            - melody
+            - chord
+            - bass
+            - ornament
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        velocity:
+          type: integer
+          minimum: 1
+          maximum: 127
+        techniques:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - hammer_on
+              - pull_off
+              - bend
+              - slide
+              - dead_note
+    TabChord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - beat
+        - duration_beats
+        - symbol
+        - confidence
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        beat:
+          type: number
+          minimum: 0
+        duration_beats:
+          type: number
+          exclusiveMinimum: 0
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 32
+          examples:
+            - Am7
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    TabStrum:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - beat
+        - direction
+        - muted
+        - accented
+        - confidence
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        beat:
+          type: number
+          minimum: 0
+        direction:
+          type: string
+          enum:
+            - down
+            - up
+        muted:
+          type: boolean
+        accented:
+          type: boolean
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    TabTuning:
+      type: object
+      additionalProperties: false
+      description: >
+        Tuning v1. Стандартный строй 6 струн (от 1-й к 6-й): E4/64, B3/59,
+        G3/55, D3/50, A2/45, E2/40.
+
+        Контракт допускает от 4 до 12 струн.
+      required:
+        - schema_version
+        - strings
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        strings:
+          type: array
+          minItems: 4
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/TuningString'
+        capo_fret:
+          type: integer
+          minimum: 0
+          maximum: 24
+          default: 0
+    TuningString:
+      type: object
+      additionalProperties: false
+      required:
+        - string_number
+        - open_note
+        - open_pitch_midi
+      properties:
+        string_number:
+          type: integer
+          minimum: 1
+          maximum: 12
+        open_note:
+          type: string
+          minLength: 1
+          maxLength: 4
+          description: Обозначение для отображения.
+        open_pitch_midi:
+          type: integer
+          minimum: 0
+          maximum: 127
+          description: Авторитетное значение высоты открытой струны для расчётов.
+    Folder:
+      type: object
+      required:
+        - id
+        - name
+        - tabs_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        tabs_count:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FolderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Folder'
+    FolderNameRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            Не пустое и не из одних пробелов; уникально у пользователя с учётом
+            регистра.
+    CreateTrainingSessionRequest:
+      type: object
+      additionalProperties: false
+      description: >
+        Поля `user_id`, `id` и `accuracy` в запросе **не передаются**: первые
+        два определяет сервер,
+
+        `accuracy` вычисляется Go и клиентским значением не подменяется.
+      required:
+        - tab_id
+        - duration_sec
+        - schema_version
+        - note_results
+      properties:
+        tab_id:
+          type: string
+          format: uuid
+        duration_sec:
+          type: integer
+          minimum: 1
+        schema_version:
+          type: integer
+          enum:
+            - 1
+          description: >-
+            Версия контрактов `note_results` и `segment_results`.
+            Неподдерживаемая — `422 UNSUPPORTED_SCHEMA_VERSION`.
+        note_results:
+          $ref: '#/components/schemas/NoteResults'
+        segment_results:
+          oneOf:
+            - $ref: '#/components/schemas/SegmentResults'
+            - type: 'null'
+    NoteResults:
+      type: array
+      minItems: 1
+      description: >-
+        Ровно одна запись на каждую играбельную ноту табулатуры, включая
+        пропущенные.
+      items:
+        $ref: '#/components/schemas/NoteResult'
+    NoteResult:
+      type: object
+      additionalProperties: false
+      description: >
+        Для `missed` поля `played_*` и оба отклонения равны `null`; для
+        остальных статусов — числа.
+
+        Приоритет классификации: `missed` → `wrong_pitch` → `bad_timing` →
+        `correct`.
+
+        `time_deviation_ms = played_time_ms − expected_time_ms`;
+        `pitch_deviation_cents` — сыгранная минус ожидаемая.
+
+        Все времена отсчитываются от начала воспроизведения табулатуры.
+      required:
+        - note_id
+        - status
+        - expected_pitch_midi
+        - played_pitch_midi
+        - expected_time_ms
+        - played_time_ms
+        - time_deviation_ms
+        - pitch_deviation_cents
+      properties:
+        note_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Ссылается на `TabNote.id`.
+        status:
+          type: string
+          enum:
+            - correct
+            - wrong_pitch
+            - missed
+            - bad_timing
+        expected_pitch_midi:
+          type: integer
+          minimum: 0
+          maximum: 127
+        played_pitch_midi:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 127
+        expected_time_ms:
+          type: number
+          minimum: 0
+        played_time_ms:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+        time_deviation_ms:
+          type:
+            - number
+            - 'null'
+        pitch_deviation_cents:
+          type:
+            - number
+            - 'null'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: missed
+            required:
+              - status
+          then:
+            properties:
+              played_pitch_midi:
+                type: 'null'
+              played_time_ms:
+                type: 'null'
+              time_deviation_ms:
+                type: 'null'
+              pitch_deviation_cents:
+                type: 'null'
+        - if:
+            properties:
+              status:
+                enum:
+                  - correct
+                  - wrong_pitch
+                  - bad_timing
+            required:
+              - status
+          then:
+            properties:
+              played_pitch_midi:
+                type: integer
+              played_time_ms:
+                type: number
+              time_deviation_ms:
+                type: number
+              pitch_deviation_cents:
+                type: number
+    SegmentResults:
+      type: array
+      description: >-
+        Непрерывные диапазоны тактов. Go перепроверяет счётчики и точность по
+        `note_results`.
+      items:
+        $ref: '#/components/schemas/SegmentResult'
+    SegmentResult:
+      type: object
+      additionalProperties: false
+      description: >
+        `total_notes = correct_count + wrong_pitch_count + missed_count +
+        bad_timing_count`;
+
+        `accuracy = correct_count / total_notes × 100`. Границы диапазона тактов
+        включаются.
+      required:
+        - segment_index
+        - start_measure
+        - end_measure
+        - accuracy
+        - total_notes
+        - correct_count
+        - wrong_pitch_count
+        - missed_count
+        - bad_timing_count
+      properties:
+        segment_index:
+          type: integer
+          minimum: 0
+        start_measure:
+          type: integer
+          minimum: 1
+        end_measure:
+          type: integer
+          minimum: 1
+        accuracy:
+          type: number
+          minimum: 0
+          maximum: 100
+        total_notes:
+          type: integer
+          minimum: 1
+        correct_count:
+          type: integer
+          minimum: 0
+        wrong_pitch_count:
+          type: integer
+          minimum: 0
+        missed_count:
+          type: integer
+          minimum: 0
+        bad_timing_count:
+          type: integer
+          minimum: 0
+    TrainingSessionSummary:
+      type: object
+      required:
+        - id
+        - tab_id
+        - accuracy
+        - duration_sec
+        - schema_version
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        tab_id:
+          type: string
+          format: uuid
+        accuracy:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: >-
+            Общая точность в процентах; вычислена сервером (`correct / total ×
+            100`, до 2 знаков).
+        duration_sec:
+          type: integer
+          minimum: 1
+        schema_version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+    TrainingSessionCreated:
+      description: >-
+        Сохранённая сессия и сравнение с предыдущей попыткой на той же
+        табулатуре.
+      allOf:
+        - $ref: '#/components/schemas/TrainingSessionSummary'
+        - type: object
+          required:
+            - previous_accuracy
+            - accuracy_delta
+          properties:
+            previous_accuracy:
+              type:
+                - number
+                - 'null'
+              minimum: 0
+              maximum: 100
+              description: Точность предыдущей попытки. `null` для первой попытки.
+            accuracy_delta:
+              type:
+                - number
+                - 'null'
+              description: >-
+                `accuracy − previous_accuracy` в процентных пунктах. `null` для
+                первой попытки.
+    TrainingSession:
+      description: Сессия с подробными результатами.
+      allOf:
+        - $ref: '#/components/schemas/TrainingSessionSummary'
+        - type: object
+          required:
+            - note_results
+            - segment_results
+          properties:
+            note_results:
+              $ref: '#/components/schemas/NoteResults'
+            segment_results:
+              oneOf:
+                - $ref: '#/components/schemas/SegmentResults'
+                - type: 'null'
+    TrainingSessionPage:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingSessionSummary'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+    TrainingStats:
+      type: object
+      required:
+        - sessions_count
+        - total_duration_sec
+        - best_accuracy
+        - average_accuracy
+        - last_accuracy
+        - last_session_at
+      description: >-
+        Если тренировок ещё нет, `sessions_count = 0`, а остальные поля, кроме
+        `total_duration_sec`, равны `null`.
+      properties:
+        sessions_count:
+          type: integer
+          minimum: 0
+        total_duration_sec:
+          type: integer
+          minimum: 0
+        best_accuracy:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 100
+        average_accuracy:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 100
+        last_accuracy:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 100
+        last_session_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
