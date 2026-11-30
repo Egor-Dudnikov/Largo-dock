@@ -1,56 +1,146 @@
-# Largo — JSONB contracts (MVP)
+# **Largo — Контракты JSONB (MVP)**
 
-All contracts are versioned and validated by Go before persistence. Python produces the Tab document; React consumes it and produces training results. PostgreSQL stores the validated JSONB payloads. The JSON Schema files in `json_schemas/` are the normative structural contracts.
+Все контракты версионируются и проверяются Go перед сохранением в базу данных. Python формирует документ табулатуры (Tab), React использует его и формирует результаты тренировки. PostgreSQL хранит проверенные данные в формате JSONB. Файлы JSON Schema из каталога `json_schemas/` являются нормативными структурными контрактами.
 
-## Versioning
+## **Версионирование**
 
-- `tabs.content` uses `tab-content-v1.schema.json`; its root `schema_version` must equal the `tabs.schema_version` column.
-- `tabs.tuning` is nullable. When present, it uses `tab-tuning-v1.schema.json` and has its own `schema_version`.
-- `training_sessions.note_results` uses `training-note-results-v1.schema.json`.
-- `training_sessions.segment_results` is nullable; when present, it uses `training-segment-results-v1.schema.json`. Both training arrays use the `training_sessions.schema_version` column.
-- A breaking contract change increments the relevant version. Go rejects unsupported versions rather than silently interpreting them. Old readers must not reinterpret a newer payload.
-- The training API request contains `tab_id`, `duration_sec`, `schema_version`, `note_results`, and optional `segment_results`. The authenticated principal supplies `user_id`; Go/PostgreSQL generates the session ID. Go computes `accuracy`; it is not accepted as a trusted client field.
+- Для `tabs.content` используется схема `tab-content-v1.schema.json`; значение корневого поля `schema_version` должно совпадать со значением столбца `tabs.schema_version`.
+- Поле `tabs.tuning` может быть `NULL`. Если оно заполнено, используется схема `tab-tuning-v1.schema.json`, которая имеет собственное поле `schema_version`.
+- Для `training_sessions.note_results` используется схема `training-note-results-v1.schema.json`.
+- Поле `training_sessions.segment_results` может быть `NULL`; если оно заполнено, используется схема `training-segment-results-v1.schema.json`. Для обоих массивов результатов тренировки применяется версия из столбца `training_sessions.schema_version`.
+- Любое несовместимое изменение контракта требует увеличения соответствующей версии. Go отклоняет неподдерживаемые версии, а не пытается интерпретировать их без предупреждения. Старые версии обработчиков не должны интерпретировать данные, созданные по более новой версии контракта.
+- Запрос API для сохранения результатов тренировки содержит поля `tab_id`, `duration_sec`, `schema_version`, `note_results` и необязательное `segment_results`. Значение `user_id` определяется по аутентифицированному пользователю, ID сессии генерируется Go/PostgreSQL. Go самостоятельно вычисляет `accuracy`; клиент не может передавать это значение как доверенное.
 
-## Tab content v1
+## **Содержимое табулатуры v1 (Tab Content v1)**
 
-The root document contains:
-- `schema_version`: currently 1.
-- `time_signature`: numerator and denominator.
-- `measures`: ordered measures, each with a 1-based `number` and arrays of `notes`, `chords`, and `strumming`.
+Корневой документ содержит:
 
-All event `beat` and `duration_beats` values are measured in quarter-note beats relative to the beginning of their measure. Fractional values are allowed for subdivisions and tuplets. The measure length in quarter-note beats is `numerator * 4 / denominator`. Go validates that event positions and durations fit within the containing measure, measure numbers are unique and contiguous, and event IDs are unique across the document.
+- `schema_version` — текущая версия: 1.
+- `time_signature` — размер такта: числитель и знаменатель.
+- `measures` — упорядоченный массив тактов. Каждый такт имеет порядковый номер `number`, начинающийся с 1, и массивы `notes`, `chords` и `strumming`.
 
-Each note has a stable `id`, string/fret position, MIDI pitch, musical role, and confidence. String numbering is 1-based from the thinnest/highest-pitched string to the thickest/lowest-pitched string. `pitch_midi` must agree with the open-string pitch, fret, and capo in the tuning. Techniques are optional annotations; MVP values are `hammer_on`, `pull_off`, `bend`, `slide`, and `dead_note`.
+Все значения `beat` и `duration_beats` событий измеряются в четвертных долях относительно начала содержащего их такта. Допускаются дробные значения для подразделений долей и триолей. Длина такта в четвертных долях рассчитывается по формуле:
 
-Chord events carry a display symbol. Strumming events carry direction, muted/accented flags, and confidence. Lyrics and editing metadata are not part of this MVP contract.
+\\[ \text{Длина такта} = \text{числитель} \times \frac{4}{\text{знаменатель}} \\]
 
-## Tuning v1
+Go проверяет, что позиции и длительности событий не выходят за границы содержащего их такта, номера тактов уникальны и идут последовательно без пропусков, а идентификаторы событий уникальны во всём документе.
 
-`strings` lists the open tuning for each string. `open_pitch_midi` is the authoritative pitch for calculations; `open_note` is a display label. `capo_fret` defaults to 0. Standard six-string guitar tuning is ordered string 1 to 6: E4, B3, G3, D3, A2, E2 (MIDI 64, 59, 55, 50, 45, 40).
+Каждая нота содержит:
 
-Go validates unique string numbers and that every note's string number exists in the tuning. The contract supports 4–12 strings so the format is not hard-wired to one guitar configuration.
+- стабильный идентификатор `id`;
+- позицию на грифе — номер струны и лад;
+- высоту звука в формате MIDI;
+- музыкальную роль;
+- показатель уверенности `confidence`.
 
-## Training note results v1
+Нумерация струн начинается с 1: первая струна — самая тонкая и высокая по звучанию, последняя — самая толстая и низкая. Значение `pitch_midi` должно соответствовать открытому строю струны, номеру лада и значению каподастра, указанным в настройке строя (`tuning`).
 
-One result is stored for every expected playable note in the Tab, including missed notes. `note_id` references the stable note ID in `tabs.content`.
+Техники исполнения являются необязательными аннотациями. В MVP поддерживаются следующие значения:
 
-- `status` is one of `correct`, `wrong_pitch`, `missed`, `bad_timing`.
-- `expected_pitch_midi` and `expected_time_ms` describe the reference note.
-- Played pitch/time and both deviations are null for `missed`; otherwise they are numeric.
-- `time_deviation_ms = played_time_ms - expected_time_ms`.
-- `pitch_deviation_cents` is signed: played pitch minus expected pitch.
-- All timestamps are relative to the beginning of Tab playback, not wall-clock time. Expected note time is derived from the note's measure/beat position, Tab BPM, and the active playback-rate setting. Training is unavailable when `tabs.bpm` is NULL because the v1 contract has no variable-tempo map.
+- `hammer_on` — хаммер-он;
+- `pull_off` — пул-офф;
+- `bend` — подтяжка струны;
+- `slide` — слайд;
+- `dead_note` — приглушённая нота.
 
-The four statuses are mutually exclusive. Classification priority is: `missed` when no matched onset exists; otherwise `wrong_pitch` when pitch is outside the configured tolerance; otherwise `bad_timing` when timing is outside the configured tolerance; otherwise `correct`. When both pitch and timing are wrong, `wrong_pitch` is the primary status while both measured deviations are retained.
+События аккордов содержат текстовое обозначение аккорда для отображения. События боя содержат направление движения, флаги приглушения и акцентирования, а также показатель уверенности.
 
-## Training segment results v1
+Текст песни и метаданные редактирования не входят в контракт MVP.
 
-Each item summarizes a contiguous range of measures. Measures are 1-based and inclusive. Counts partition the segment's expected notes:
-`total_notes = correct_count + wrong_pitch_count + missed_count + bad_timing_count`.
-Segment accuracy is `correct_count / total_notes * 100`. The top-level `training_sessions.accuracy` is calculated by Go using the same formula across all expected notes in the session, not as an average of segment percentages. The client must not be trusted to supply this aggregate: Go derives it from validated `note_results`. Go also derives/validates segment counts and accuracy against the Tab and note results.
+## **Настройка строя v1 (Tuning v1)**
 
-## Validation and ownership
+Массив `strings` содержит информацию об открытом строе каждой струны.
 
-Go validates JSON Schema and semantic constraints (unique IDs, measure boundaries, tuning consistency, note references, count arithmetic) before inserting. Go derives the persisted overall accuracy from note statuses rather than trusting a client-supplied aggregate. JSON Schema handles shape and primitive ranges; cross-field and cross-document rules are enforced in Go. The frontend is not trusted as the validation boundary.
+- `open_pitch_midi` — авторитетное значение высоты звука, используемое при расчётах.
+- `open_note` — текстовое обозначение ноты для отображения.
+- `capo_fret` — номер лада, на котором установлен каподастр. По умолчанию равен 0.
 
-`tabs.tuning` is required for a generated guitar Tab in MVP even though the database column remains nullable for compatibility with legacy/imported data. If absent, the Tab is not eligible for fretboard rendering or note-accurate training until a valid tuning is supplied.
+Стандартный строй шестиструнной гитары в порядке от первой струны к шестой:
+
+| Струна | Нота | MIDI |
+| ------ | ---- | ---- |
+| 1      | E4   | 64   |
+| 2      | B3   | 59   |
+| 3      | G3   | 55   |
+| 4      | D3   | 50   |
+| 5      | A2   | 45   |
+| 6      | E2   | 40   |
+
+Go проверяет уникальность номеров струн и наличие в настройке строя каждой струны, используемой в нотах табулатуры.
+
+Контракт поддерживает от 4 до 12 струн, поэтому формат не привязан исключительно к стандартной шестиструнной гитаре.
+
+## **Результаты тренировки по нотам v1 (Training Note Results v1)**
+
+Для каждой ожидаемой ноты табулатуры, которую можно сыграть, сохраняется ровно одна запись результата, включая пропущенные ноты. Поле `note_id` ссылается на стабильный идентификатор ноты в `tabs.content`.
+
+Поле `status` может принимать одно из четырёх значений:
+
+- `correct` — нота сыграна правильно;
+- `wrong_pitch` — сыграна неправильная высота звука;
+- `missed` — нота пропущена;
+- `bad_timing` — нота сыграна с неправильным таймингом.
+
+Поля `expected_pitch_midi` и `expected_time_ms` описывают эталонную ноту.
+
+Для статуса `missed` фактически сыгранные высота и время, а также оба отклонения должны иметь значение `NULL`. Для остальных статусов эти значения должны быть числовыми.
+
+Формулы расчёта отклонений:
+
+- `time_deviation_ms = played_time_ms - expected_time_ms` — отклонение времени исполнения;
+- `pitch_deviation_cents` — знаковое отклонение высоты звука в центах: фактически сыгранная высота минус ожидаемая.
+
+Все временные метки отсчитываются от начала воспроизведения табулатуры, а не от системного времени.
+
+Ожидаемое время исполнения ноты рассчитывается на основании её позиции в такте (`measure` и `beat`), темпа табулатуры (BPM) и текущей настройки скорости воспроизведения.
+
+Тренировка недоступна, если `tabs.bpm` имеет значение `NULL`, поскольку контракт v1 не поддерживает карту изменения темпа на протяжении композиции.
+
+Четыре статуса взаимоисключающие. При классификации используется следующий приоритет:
+
+1. `missed` — если не обнаружено соответствующее начало исполнения ноты.
+2. `wrong_pitch` — если высота звука выходит за пределы допустимого отклонения.
+3. `bad_timing` — если отклонение времени выходит за пределы допустимого.
+4. `correct` — если нота соответствует допустимым значениям по высоте и времени.
+
+Если одновременно неверны и высота звука, и тайминг, основным статусом становится `wrong_pitch`, но оба измеренных отклонения сохраняются.
+
+## **Результаты тренировки по сегментам v1 (Training Segment Results v1)**
+
+Каждый элемент массива описывает непрерывный диапазон тактов.
+
+Номера тактов начинаются с 1. Границы диапазона включаются в него.
+
+Количество нот в сегменте должно распределяться по всем четырём статусам:
+
+\\[ \text{total\\\_notes} = \text{correct\\\_count} + \text{wrong\\\_pitch\\\_count} + \text{missed\\\_count} + \text{bad\\\_timing\\\_count} \\]
+
+Точность сегмента (`accuracy`) рассчитывается по формуле:
+
+\\[ \text{accuracy} = \frac{\text{correct\\\_count}}{\text{total\\\_notes}} \times 100 \\]
+
+Общая точность `training_sessions.accuracy` рассчитывается Go по той же формуле для всех ожидаемых нот сессии. Она не вычисляется как среднее арифметическое процентов точности отдельных сегментов.
+
+Клиенту нельзя доверять вычисление и передачу этого агрегированного значения: Go самостоятельно рассчитывает его на основе проверенных `note_results`.
+
+Go также самостоятельно рассчитывает и проверяет количество нот по каждому статусу и точность сегментов, сопоставляя их с табулатурой и результатами по нотам.
+
+## **Валидация и контроль принадлежности данных**
+
+Перед сохранением данных Go проверяет соответствие JSON Schema и дополнительные семантические ограничения:
+
+- уникальность идентификаторов;
+- соблюдение границ тактов;
+- согласованность нот с настройкой строя;
+- корректность ссылок на ноты;
+- арифметическую согласованность количества нот и результатов.
+
+Go самостоятельно вычисляет сохраняемую общую точность на основании статусов нот, а не доверяет значению, переданному клиентом.
+
+JSON Schema отвечает за структуру данных и допустимые диапазоны примитивных значений. Правила, требующие проверки взаимосвязей между полями или разными документами, реализуются в Go.
+
+Frontend не является доверенной границей валидации: все данные обязательно проверяются на стороне Go.
+
+В MVP настройка строя `tabs.tuning` обязательна для сгенерированной гитарной табулатуры, несмотря на то что столбец базы данных допускает `NULL` ради совместимости с устаревшими или импортированными данными.
+
+Если настройка строя отсутствует, табулатура не может использоваться для отображения на грифе или для тренировки с точным определением высоты нот до тех пор, пока не будет предоставлена корректная настройка строя.
