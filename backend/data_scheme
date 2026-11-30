@@ -243,8 +243,8 @@ Table tabs {
   job_id uuid [not null, unique, note: 'One Tab at most per Job; deleting the Job cascades to its Tab']
   title varchar(255)
   bpm numeric(6,2)
-  tuning jsonb [note: 'Optional tuning metadata; JSON contract is to be defined']
-  content jsonb [not null, note: 'Tab content; root value must be a JSON object']
+  tuning jsonb [note: 'Optional tuning object; see backend/database/json_schemas/tab-tuning-v1.schema.json']
+  content jsonb [not null, note: 'Tab content v1; see backend/database/json_schemas/tab-content-v1.schema.json. Root schema_version must match the column']
   schema_version integer [not null]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -253,9 +253,10 @@ Table tabs {
     `bpm IS NULL OR bpm > 0` [name: 'chk_tabs_bpm']
     `schema_version > 0` [name: 'chk_tabs_schema_version']
     `JSONB_TYPEOF(content) = 'object'` [name: 'chk_tabs_content_object']
+    `tuning IS NULL OR JSONB_TYPEOF(tuning) = 'object'` [name: 'chk_tabs_tuning_object']
   }
 
-  Note: 'One Job can produce at most one Tab. Tab ownership is derived through jobs.user_id. MVP supports viewing and training; editing is Post-MVP. The exact JSON contracts for content and tuning remain open.'
+  Note: 'One Job can produce at most one Tab. Tab ownership is derived through jobs.user_id. MVP supports viewing and training; editing is Post-MVP. JSONB contracts are defined in backend/database/JSONB_Contracts.md and json_schemas/.'
 }
 
 // ============================================
@@ -321,7 +322,7 @@ Table training_sessions {
     tab_id [name: 'idx_training_tab']
   }
 
-  Note: 'Detailed note and segment results are stored as JSONB. Go Backend must verify that the Tab belongs to the specified user through tabs -> jobs -> users.'
+  Note: 'Detailed note and segment results use version 1 JSON Schemas in backend/database/json_schemas/. Go validates shape, note references, count arithmetic and Tab ownership through tabs -> jobs -> users.'
 }
 
 // ============================================
