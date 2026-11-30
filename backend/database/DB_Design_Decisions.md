@@ -49,6 +49,9 @@
 - Job и Outbox event создаются в одной транзакции.
 - Python сохраняет выходные файлы в MinIO; метаданные этих файлов учитываются в `job_artifacts`.
 - `job_artifacts` входит в MVP и связана с jobs отношением 1:N.
+- `job_artifacts.object_key` глобально уникален в таблице; `size_bytes` должен быть больше нуля.
+- Для `job_artifacts` оставлен составной индекс `(job_id, created_at)`; отдельный индекс только по `job_id` не нужен, так как он дублирует левый префикс составного индекса.
+- Удаление Job каскадно удаляет metadata артефактов в PostgreSQL, но MinIO objects должны очищаться отдельным workflow до удаления записей.
 
 ## Надёжность сообщений
 - Используются transactional Outbox и idempotent Inbox.
