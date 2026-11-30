@@ -102,11 +102,17 @@ Table email_change_tokens {
   revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
-  Indexes {
-    user_id [name: 'idx_email_change_user']
+  checks {
+    `expires_at > created_at` [name: 'chk_email_change_expiry']
+    `new_email = LOWER(BTRIM(new_email)) AND LENGTH(new_email) > 0` [name: 'chk_email_change_normalized']
   }
 
-  Note: 'The current password is required to request an email change. The new email is verified before it replaces users.email.'
+  Indexes {
+    user_id [name: 'idx_email_change_user']
+    (user_id) [unique, name: 'uq_email_change_active', where: `used_at IS NULL AND revoked_at IS NULL`]
+  }
+
+  Note: 'The current password is required to request an email change. The normalized new email is verified before it replaces users.email. A new request revokes the previous pending token.'
 }
 
 Table password_reset_tokens {
