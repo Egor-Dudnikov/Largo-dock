@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Largo Training Note Results v1",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "note_id",
+      "status",
+      "expected_pitch_midi",
+      "played_pitch_midi",
+      "expected_time_ms",
+      "played_time_ms",
+      "time_deviation_ms",
+      "pitch_deviation_cents"
+    ],
+    "properties": {
+      "note_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "status": {
+        "enum": [
+          "correct",
+          "wrong_pitch",
+          "missed",
+          "bad_timing"
+        ]
+      },
+      "expected_pitch_midi": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 127
+      },
+      "played_pitch_midi": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 127
+      },
+      "expected_time_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "played_time_ms": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 0
+      },
+      "time_deviation_ms": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "pitch_deviation_cents": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "status": {
+              "const": "missed"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "then": {
+          "properties": {
+            "played_pitch_midi": {
+              "type": "null"
+            },
+            "played_time_ms": {
+              "type": "null"
+            },
+            "time_deviation_ms": {
+              "type": "null"
+            },
+            "pitch_deviation_cents": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "status": {
+              "enum": [
+                "correct",
+                "wrong_pitch",
+                "bad_timing"
+              ]
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "then": {
+          "properties": {
+            "played_pitch_midi": {
+              "type": "integer"
+            },
+            "played_time_ms": {
+              "type": "number"
+            },
+            "time_deviation_ms": {
+              "type": "number"
+            },
+            "pitch_deviation_cents": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
