@@ -41,6 +41,7 @@
 - **Согласовано для `refresh_sessions`:** внешний ключ `user_id → users.id` использует `ON DELETE CASCADE`; при удалении аккаунта его refresh-сессии удаляются автоматически.
 
 - **Согласовано для `email_verification_tokens`:** `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`; PostgreSQL генерирует UUID по умолчанию, поэтому Go обычно не передаёт `id` при создании токена.
+- **Согласовано для `email_verification_tokens`:** `user_id UUID NOT NULL` с FK на `users(id) ON DELETE CASCADE`; каждый токен принадлежит одному пользователю, а при удалении аккаунта его токены удаляются автоматически.
 
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
