@@ -104,7 +104,7 @@ CREATE TABLE refresh_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     user_id UUID NOT NULL,
-    token_hash VARCHAR(255) NOT NULL UNIQUE,
+    token_hash BYTEA NOT NULL UNIQUE,
     device_info VARCHAR(255),
 
     expires_at TIMESTAMPTZ NOT NULL,
@@ -119,7 +119,10 @@ CREATE TABLE refresh_sessions (
         ON DELETE CASCADE,
 
     CONSTRAINT chk_refresh_sessions_expiry
-        CHECK (expires_at > created_at)
+        CHECK (expires_at > created_at),
+
+    CONSTRAINT chk_refresh_sessions_token_hash_length
+        CHECK (octet_length(token_hash) = 32)
 );
 
 CREATE INDEX idx_refresh_sessions_user
