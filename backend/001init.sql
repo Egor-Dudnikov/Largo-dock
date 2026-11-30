@@ -515,6 +515,11 @@ BEFORE UPDATE ON folders
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
 
+COMMENT ON TABLE folders IS
+    'User-owned folders for organizing Tabs. Deleting a folder does not delete its Tabs.';
+COMMENT ON COLUMN folders.name IS
+    'Folder name, up to 100 characters; blank or whitespace-only values are rejected. Current uniqueness is case-sensitive per user.';
+
 
 -- ============================================================
 -- 14. FOLDER TABS
