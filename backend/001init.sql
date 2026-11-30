@@ -128,6 +128,9 @@ CREATE TABLE refresh_sessions (
 COMMENT ON COLUMN refresh_sessions.revoked_at IS
     'NULL while the session is not revoked; Go sets the revocation timestamp on logout or password change.';
 
+COMMENT ON COLUMN refresh_sessions.created_at IS
+    'Creation timestamp assigned by PostgreSQL through DEFAULT NOW(); Go normally omits this column on insert.';
+
 CREATE INDEX idx_refresh_sessions_user
     ON refresh_sessions(user_id);
 
