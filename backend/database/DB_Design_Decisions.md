@@ -31,6 +31,8 @@
 - **Согласовано для `refresh_sessions`:** `expires_at` обязан быть позже `created_at` (`CHECK (expires_at > created_at)`). Go задаёт срок действия через конфигурационный TTL; SQL уже содержит это ограничение.
 - **Согласовано для `refresh_sessions`:** `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; PostgreSQL автоматически устанавливает время создания, Go обычно не передаёт значение этого поля.
 
+- **Согласовано для `refresh_sessions`:** `user_id UUID NOT NULL` с FK на `users(id)` и `ON DELETE CASCADE`. Go задаёт владельца при создании сессии; удаление пользователя автоматически удаляет его refresh-сессии.
+
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
 - Retry создаёт новую Job; предыдущая сохраняется.
