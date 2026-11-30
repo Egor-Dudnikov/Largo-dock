@@ -106,7 +106,7 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 
 ### Проверенная структура
 - **Согласовано пользователем:** `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`. PostgreSQL генерирует UUID автоматически; Go обычно не передаёт `id` при создании токена.
-- `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
+- **Согласовано пользователем:** `user_id UUID NOT NULL` — обязательный владелец токена, FK на `users(id) ON DELETE CASCADE`. При удалении пользователя PostgreSQL автоматически удаляет его токены подтверждения email.
 - `new_email VARCHAR(320) NOT NULL` — новый адрес в lowercase без внешних пробелов.
 - `token_hash VARCHAR(255) NOT NULL UNIQUE` — хранится только хэш токена.
 - `expires_at`, `used_at`, `revoked_at`, `created_at` — сроки действия, использование, отзыв и создание.
