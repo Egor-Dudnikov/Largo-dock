@@ -54,7 +54,7 @@ Table refresh_sessions {
   device_info varchar(255) [note: 'Short, non-secret client description, e.g. Chrome / Windows']
   expires_at timestamptz [not null]
   last_used_at timestamptz [note: 'NULL until the refresh token is successfully used; Go updates it after each successful use']
-  revoked_at timestamptz
+  revoked_at timestamptz [note: 'NULL while the session is not revoked; Go sets the revocation timestamp on logout or password change']
   created_at timestamptz [not null, default: `now()`]
 
   checks {
