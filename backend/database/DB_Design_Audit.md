@@ -18,7 +18,7 @@
 |---:|---|---|---|
 | 1 | users | Auth | Согласована |
 | 2 | profiles | Users & Profiles | Согласована |
-| 3 | refresh_sessions | Auth | На проверке |
+| 3 | refresh_sessions | Auth | Проверена |
 | 4 | email_verification_tokens | Auth | Не проверена |
 | 5 | email_change_tokens | Auth | Не проверена |
 | 6 | password_reset_tokens | Auth | Не проверена |
@@ -99,6 +99,30 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - Go выполняет TRIM перед сохранением.
 - Go проверяет длину имени после нормализации и не принимает пустую строку.
 - Go отвечает за загрузку/замену/удаление объекта аватара в MinIO и согласование этого процесса с обновлением avatar_object_key.
+
+## 4. email_verification_tokens — проверена
+
+**Назначение:** одноразовые токены подтверждения email при регистрации и повторной отправке письма.
+
+### Проверенная структура
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
+- `token_hash VARCHAR(255) NOT NULL UNIQUE` — хранится хэш токена, исходный токен в БД не сохраняется.
+- `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+
+### Ограничения и индексы
+- `CHECK (expires_at > created_at)` исключает токен с некорректным сроком действия.
+- `UNIQUE (token_hash)` не допускает повторного сохранения одного хэша.
+- `idx_email_verification_user(user_id)` поддерживает выборку токенов пользователя.
+- `uq_email_verification_active` — частичный UNIQUE-индекс по `user_id` с условием `used_at IS NULL AND revoked_at IS NULL`. Он обеспечивает не более одного неиспользованного и неотозванного токена на пользователя. Истёкший токен тоже блокирует создание нового, пока Go явно не отзовёт его.
+
+### Границы ответственности Go
+- Go генерирует исходный токен, отправляет его пользователю и сохраняет только хэш.
+- При повторной отправке Go отзывает предыдущий токен, включая истёкший, и создаёт новый.
+- При успешном подтверждении Go проверяет хэш, срок действия, `used_at` и `revoked_at`, затем помечает токен использованным и подтверждает email пользователя в согласованной транзакции.
+
+Таблица проверена; дополнительных структурных проблем в SQL не выявлено.
 
 ## 3. refresh_sessions — проверена
 
