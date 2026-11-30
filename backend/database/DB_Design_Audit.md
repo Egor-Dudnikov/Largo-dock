@@ -19,8 +19,8 @@
 | 1 | users | Auth | Согласована |
 | 2 | profiles | Users & Profiles | Согласована |
 | 3 | refresh_sessions | Auth | Проверена |
-| 4 | email_verification_tokens | Auth | Не проверена |
-| 5 | email_change_tokens | Auth | Не проверена |
+| 4 | email_verification_tokens | Auth | Проверена |
+| 5 | email_change_tokens | Auth | Проверена |
 | 6 | password_reset_tokens | Auth | Проверена |
 | 7 | jobs | Audio & Jobs | Проверена |
 | 8 | job_artifacts | Audio & Jobs | Проверена |
