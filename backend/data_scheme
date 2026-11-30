@@ -267,7 +267,7 @@ Table folders {
     (user_id, name) [unique, name: 'uq_folders_user_name']
   }
 
-  Note: 'Folder names are unique within one user account using the current case-sensitive comparison. Whether uniqueness should be case-insensitive remains to be decided.'
+  Note: 'Folder names are unique per user using case-sensitive comparison; names differing only by letter case are distinct.'
 }
 
 Table folder_tabs {
