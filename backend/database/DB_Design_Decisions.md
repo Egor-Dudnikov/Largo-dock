@@ -29,6 +29,7 @@
 - **Решение пользователя:** IP-адреса refresh-сессий в MVP не храним; поле `ip_address` не добавляем.
 - **Согласовано для `refresh_sessions`:** `token_hash BYTEA NOT NULL UNIQUE` с `CHECK (octet_length(token_hash) = 32)`. Go сохраняет бинарный SHA-256-хэш refresh token (32 байта), а не текстовое представление.
 - **Согласовано для `refresh_sessions`:** `expires_at` обязан быть позже `created_at` (`CHECK (expires_at > created_at)`). Go задаёт срок действия через конфигурационный TTL; SQL уже содержит это ограничение.
+- **Согласовано для `refresh_sessions`:** `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; PostgreSQL автоматически устанавливает время создания, Go обычно не передаёт значение этого поля.
 
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
