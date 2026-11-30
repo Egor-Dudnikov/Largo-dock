@@ -80,11 +80,16 @@ Table email_verification_tokens {
   revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
-  Indexes {
-    user_id [name: 'idx_email_verification_user']
+  checks {
+    `expires_at > created_at` [name: 'chk_email_verification_expiry']
   }
 
-  Note: 'Only one active verification token per user. A new request revokes the previous token.'
+  Indexes {
+    user_id [name: 'idx_email_verification_user']
+    (user_id) [unique, name: 'uq_email_verification_active', where: `used_at IS NULL AND revoked_at IS NULL`]
+  }
+
+  Note: 'Only one unused and non-revoked verification token per user. A new request revokes the previous token, including an expired token.'
 }
 
 Table email_change_tokens {
