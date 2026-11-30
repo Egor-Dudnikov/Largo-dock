@@ -45,6 +45,8 @@
 - **Согласовано для `email_verification_tokens`:** `token_hash VARCHAR(255) NOT NULL UNIQUE`; Go генерирует случайный исходный токен, сохраняет только его криптографический хэш, а UNIQUE гарантирует уникальность хэша.
 - **Согласовано для `email_verification_tokens`:** `expires_at TIMESTAMPTZ NOT NULL`; Go рассчитывает срок действия по настроенному TTL, PostgreSQL хранит timestamp с часовым поясом. Сохраняется `CHECK (expires_at > created_at)`.
 - **Согласовано для `email_verification_tokens`:** `used_at TIMESTAMPTZ NULL`; NULL означает, что токен не использован. При успешном подтверждении Go записывает время использования в одной транзакции с обновлением `users.email_verified_at`.
+- **Согласовано для `email_verification_tokens`:** `revoked_at TIMESTAMPTZ NULL`; NULL означает, что токен не отозван. Go устанавливает timestamp при выпуске нового токена взамен предыдущего.
+- **Согласовано для `email_verification_tokens`:** `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; PostgreSQL автоматически задаёт время создания, Go обычно не передаёт это поле.
 
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
