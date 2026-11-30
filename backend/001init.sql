@@ -473,6 +473,17 @@ BEFORE UPDATE ON tabs
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
 
+COMMENT ON TABLE tabs IS
+    'Generated tab content for a Job. Ownership is derived through jobs.user_id; one Job can produce at most one Tab.';
+COMMENT ON COLUMN tabs.job_id IS
+    'Unique Job reference; deleting the Job cascades to its Tab.';
+COMMENT ON COLUMN tabs.content IS
+    'Tab content stored as a JSON object. The detailed JSON contract is versioned by schema_version.';
+COMMENT ON COLUMN tabs.tuning IS
+    'Optional tuning metadata; the exact JSON contract is to be defined.';
+COMMENT ON COLUMN tabs.schema_version IS
+    'Version of the Tab content schema; must be greater than zero.';
+
 
 -- ============================================================
 -- 13. FOLDERS
