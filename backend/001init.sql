@@ -105,6 +105,7 @@ CREATE TABLE refresh_sessions (
 
     user_id UUID NOT NULL,
     token_hash VARCHAR(255) NOT NULL UNIQUE,
+    device_info VARCHAR(255),
 
     expires_at TIMESTAMPTZ NOT NULL,
     last_used_at TIMESTAMPTZ,
