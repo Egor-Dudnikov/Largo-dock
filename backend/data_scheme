@@ -49,7 +49,7 @@ Table profiles {
 
 Table refresh_sessions {
   id uuid [pk, default: `gen_random_uuid()`]
-  user_id uuid [not null]
+  user_id uuid [not null, note: 'Owner of the refresh session; FK to users.id with ON DELETE CASCADE']
   token_hash bytea [not null, unique, note: 'Binary SHA-256 hash of the refresh token; exactly 32 bytes']
   device_info varchar(255) [note: 'Short, non-secret client description, e.g. Chrome / Windows']
   expires_at timestamptz [not null]
