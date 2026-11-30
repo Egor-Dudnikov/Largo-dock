@@ -112,12 +112,21 @@
 Целевая модель содержит 14 таблиц:
 `users`, `profiles`, `refresh_sessions`, `email_verification_tokens`, `email_change_tokens`, `password_reset_tokens`, `jobs`, `job_artifacts`, `outbox_events`, `inbox_events`, `tabs`, `folders`, `folder_tabs`, `training_sessions`.
 
+## MinIO object lifecycle
+- Используются три приватных environment-specific buckets: `largo-{env}-audio`, `largo-{env}-artifacts`, `largo-{env}-avatars`.
+- Original audio, Job artifacts и avatars не имеют age-based expiry; объекты сохраняются до явного удаления последней ссылки/ресурса или удаления аккаунта.
+- Failed Jobs сохраняют исходное аудио для retry. Несколько Jobs могут ссылаться на один `audio_object_key`; удалять его можно только при отсутствии оставшихся ссылок.
+- Удаление Job и замена аватара создают durable cleanup Outbox event с immutable object keys; cleanup выполняется идемпотентно и повторяется при временных ошибках.
+- Incomplete multipart uploads и временные объекты в зарезервированном `tmp/` prefix очищаются через 1 день. Orphan reconciler удаляет объекты без DB-ссылок только после grace period 24 часа.
+- Object keys генерируются сервером, неизменяемы и не содержат PII. Public access и object versioning отключены. Presigned GET URL выдаётся Go после ownership check и действует 5 минут.
+- Account deletion сохраняет дедуплицированные ключи в независимом deletion ledger до MinIO cleanup; tombstones хранятся минимум 90 дней при 30-дневном сроке PostgreSQL backup.
+- После восстановления backup deletion ledger повторно применяется до открытия трафика.
+- Полная процедура и backup/reconciliation runbook: `MinIO_Lifecycle.md`.
+
 ## Открытые вопросы
 - Поддержка следующих версий JSONB-контрактов при изменении форматов; v1 для MVP зафиксирована в `JSONB_Contracts.md` и `json_schemas/`.
 - Точный контракт событий Python ↔ Go и список типов артефактов.
-- Политика хранения/удаления отдельных Job artifacts и исходных аудио вне сценария удаления аккаунта.
 
-- Нужны ли дополнительные metadata для аватаров и артефактов.
 - Целевые версии PostgreSQL и формат/инструмент миграций.
 - Проверка миграций на чистой БД и повторном развёртывании.
 
