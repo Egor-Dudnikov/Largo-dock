@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Largo Tab Tuning v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "strings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "strings": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "string_number",
+          "open_note",
+          "open_pitch_midi"
+        ],
+        "properties": {
+          "string_number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "open_note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "open_pitch_midi": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          }
+        }
+      }
+    },
+    "capo_fret": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 24,
+      "default": 0
+    }
+  }
+}
