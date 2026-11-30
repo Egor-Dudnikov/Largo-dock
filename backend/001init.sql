@@ -582,9 +582,6 @@ CREATE TABLE job_artifacts (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_job_artifacts_job_id
-    ON job_artifacts(job_id);
-
 CREATE INDEX idx_job_artifacts_job_created
     ON job_artifacts(job_id, created_at);
 
