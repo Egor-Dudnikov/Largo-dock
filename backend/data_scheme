@@ -67,7 +67,7 @@ Table refresh_sessions {
     expires_at [name: 'idx_refresh_sessions_expires']
   }
 
-  Note: 'Maximum 5 active sessions per user is enforced by Go Backend using a transaction and SELECT FOR UPDATE. Refresh token rotation is not used in MVP.'
+  Note: 'Maximum 5 active sessions per user is enforced by Go Backend using a transaction and SELECT FOR UPDATE. idx_refresh_sessions_user supports listing and revoking all sessions of a user. Refresh token rotation is not used in MVP.'
 }
 
 Table email_verification_tokens {
