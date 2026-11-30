@@ -88,7 +88,7 @@ Scope профиля MVP:
 - Auth владеет email, паролем и сессиями; изменение email выполняется через Auth flow, а не как обычное обновление профиля;
 - настройки пользовательских уведомлений и отдельный notification-preferences функционал в MVP отсутствуют. Это не отменяет SSE-события прогресса и завершения Job, уже предусмотренные для рабочего процесса генерации.
 
-Удаление аккаунта — межмодульный процесс hard delete, координируемый Go Backend. Сначала аккаунт переводится в `deletion_pending`, блокируются новые операции и отзываются активные refresh sessions. Go собирает все связанные object keys исходного аудио, Job artifacts и аватара; MinIO cleanup выполняется до физического удаления пользователя из PostgreSQL. Удаление объектов идемпотентно и повторяется после временных ошибок; запись пользователя сохраняется, пока очистка не завершена. После успешной очистки Go удаляет связанные Outbox/Inbox events и пользователя в транзакции; FK cascade удаляет принадлежащие ему строки. Независимый deletion ledger хранится вне основной PostgreSQL и применяется после восстановления backup до открытия сервиса. Backup хранятся 30 дней; ledger должен сохраняться не меньше срока жизни backup, способных восстановить удалённые данные.
+Удаление аккаунта — межмодульный процесс hard delete по процедуре `backend/database/MinIO_Lifecycle.md`. Go переводит аккаунт в `deletion_pending`, блокирует новые операции и отзывает refresh sessions. До удаления объектов Go сохраняет дедуплицированный список ключей исходного аудио (`jobs.audio_object_key`), Job artifacts (`job_artifacts.object_key`) и аватара (`profiles.avatar_object_key`) в независимом deletion ledger. MinIO cleanup выполняется идемпотентно; пользовательская строка остаётся в PostgreSQL, пока очистка не завершена. После успешной очистки Go удаляет Outbox/Inbox events и пользователя в транзакции; FK cascade удаляет принадлежащие ему строки. Deletion tombstones хранятся не менее 90 дней; перед открытием сервиса после восстановления PostgreSQL backup ledger повторно применяется к восстановленной БД и MinIO. Детали — в `backend/database/MinIO_Lifecycle.md`.
 
 Users & Profiles остаётся внутренним Go-модулем, а не отдельным микросервисом.
 
@@ -98,7 +98,9 @@ Users & Profiles остаётся внутренним Go-модулем, а н�
 
 - приём аудиофайлов MP3 и WAV; YouTube и любые URL-источники не поддерживаются в MVP;
 - проверка размера, MIME/сигнатуры, формата (MP3/WAV) и длительности;
-- сохранение исходного файла в приватном bucket в MinIO;
+- сохранение исходного файла в приватном bucket `largo-{env}-audio` с неизменяемым server-generated object key;
+- исходное аудио и артефакты не имеют age-based TTL: failed Job сохраняет аудио для retry, а повторная Job может ссылаться на тот же `audio_object_key`;
+- MinIO lifecycle, orphan reconciliation, cleanup Job/аватаров и restore-safe account deletion описаны в `backend/database/MinIO_Lifecycle.md`;
 - создание Job и фиксация состояния в PostgreSQL;
 - публикация команды в RabbitMQ;
 - приём событий прогресса, завершения и ошибки от Python;
@@ -116,7 +118,7 @@ Users & Profiles остаётся внутренним Go-модулем, а н�
 - ручные правки — только если они подтверждены в MVP scope;
 - экспорт PDF/GP5 — после фиксации формата и выбранного инструмента экспорта.
 
-Структурированные данные табулатуры и метаданные хранятся в PostgreSQL JSONB. `tabs.content` использует Tab Content v1, `tabs.tuning` — Tuning v1; нормативные JSON Schema находятся в `backend/database/json_schemas/`, описание — в `backend/database/JSONB_Contracts.md`. Версия в `content.schema_version` должна совпадать с колонкой. Python формирует документ, Go проверяет JSON Schema и семантическую целостность до записи. Большие бинарные экспорты и аудио-артефакты хранятся в MinIO. Модуль проверяет владельца ресурса до чтения, изменения, экспорта и удаления.
+Структурированные данные табулатуры и метаданные хранятся в PostgreSQL JSONB. `tabs.content` использует Tab Content v1, `tabs.tuning` — Tuning v1; нормативные JSON Schema находятся в `backend/database/json_schemas/`, описание — в `backend/database/JSONB_Contracts.md`. Версия в `content.schema_version` должна совпадать с колонкой. Python формирует документ, Go проверяет JSON Schema и семантическую целостность до записи. Большие бинарные экспорты и аудио-артефакты хранятся в приватном bucket `largo-{env}-artifacts`; оригиналы — в `largo-{env}-audio`, аватары — в `largo-{env}-avatars`. Buckets не публичны; доступ к объектам выдаёт Go через presigned URL сроком 5 минут после проверки владельца. Модуль проверяет владельца ресурса до чтения, изменения, экспорта и удаления.
 
 ### 3.7 Training
 
