@@ -269,7 +269,8 @@ backend-go/
 | email_change_tokens | Auth | Одноразовые токены подтверждения нового email |
 | password_reset_tokens | Auth | Одноразовые токены восстановления |
 | profiles | Users & Profiles | Отображаемое имя и metadata/key аватара |
-| jobs | Audio & Jobs | Статус, владелец, параметры и результат |\n| job_artifacts | Audio & Jobs | Metadata производных файлов Job; бинарные объекты в MinIO |
+| jobs | Audio & Jobs | Статус, владелец, параметры и результат |
+| job_artifacts | Audio & Jobs | Metadata производных файлов Job; бинарные объекты в MinIO |
 | outbox_events | Audio & Jobs / platform | Надёжная публикация команд |
 | inbox_events | Audio & Jobs / platform | Идемпотентная обработка входящих событий |
 | tabs | Tabs & Library | Структурированная табулатура и schema_version |
@@ -307,4 +308,7 @@ backend-go/
 - Каждый доменный модуль выполняет проверки доступа к своим ресурсам.
 - Middleware отвечает за аутентификацию; ownership проверяется в application/domain слое.
 - Ресурсы приватны по умолчанию.
-- В MVP используются только email/password; OAuth и подписки не входят в реализацию.\n- Refresh token rotation не используется: refresh session остаётся действующей до истечения срока или отзыва; logout и смена пароля отзывают соответствующие сессии.\n- Активный аккаунт обязан иметь `email_verified_at`; это ограничение дополнительно enforced в PostgreSQL.\n- Удаление аккаунта — hard delete после идемпотентной очистки MinIO; независимый deletion ledger защищает от восстановления удалённых данных из backup.
+- В MVP используются только email/password; OAuth и подписки не входят в реализацию.
+- Refresh token rotation не используется: refresh session остаётся действующей до истечения срока или отзыва; logout и смена пароля отзывают соответствующие сессии.
+- Активный аккаунт обязан иметь `email_verified_at`; это ограничение дополнительно enforced в PostgreSQL.
+- Удаление аккаунта — hard delete после идемпотентной очистки MinIO; независимый deletion ledger защищает от восстановления удалённых данных из backup.
