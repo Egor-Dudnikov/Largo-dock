@@ -269,7 +269,7 @@ backend-go/
 | email_change_tokens | Auth | Одноразовые токены подтверждения нового email |
 | password_reset_tokens | Auth | Одноразовые токены восстановления |
 | profiles | Users & Profiles | Отображаемое имя и metadata/key аватара |
-| jobs | Audio & Jobs | Статус, владелец, параметры и результат |
+| jobs | Audio & Jobs | Статус, владелец, параметры и результат |\n| job_artifacts | Audio & Jobs | Metadata производных файлов Job; бинарные объекты в MinIO |
 | outbox_events | Audio & Jobs / platform | Надёжная публикация команд |
 | inbox_events | Audio & Jobs / platform | Идемпотентная обработка входящих событий |
 | tabs | Tabs & Library | Структурированная табулатура и schema_version |
