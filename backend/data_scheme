@@ -158,13 +158,22 @@ Table jobs {
   started_at timestamptz
   completed_at timestamptz
 
+  checks {
+    `progress IS NULL OR progress BETWEEN 0 AND 100` [name: 'chk_jobs_progress']
+    `audio_format IN ('mp3', 'wav')` [name: 'chk_jobs_audio_format']
+    `audio_size_bytes > 0` [name: 'chk_jobs_audio_size']
+    `duration_sec IS NULL OR duration_sec > 0` [name: 'chk_jobs_duration']
+    `jsonb_typeof(parameters) = 'object'` [name: 'chk_jobs_parameters_object']
+    `parent_job_id IS NULL OR parent_job_id <> id` [name: 'chk_jobs_parent_not_self']
+  }
+
   Indexes {
-    (user_id, created_at) [name: 'idx_jobs_user_created']
+    (user_id, created_at) [name: 'idx_jobs_user_created', sort: 'desc']
     status [name: 'idx_jobs_status']
     parent_job_id [name: 'idx_jobs_parent']
   }
 
-  Note: 'Each generation attempt is a separate Job. A retry creates a new Job and may reuse the same MinIO audio object. parent_job_id points to the previous attempt.'
+  Note: 'Each generation attempt is a separate Job. A retry creates a new Job and may reuse the same MinIO audio object. parent_job_id points to the previous attempt. Go must verify that a parent Job belongs to the same user.'
 }
 
 // ============================================
