@@ -105,7 +105,7 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 **Назначение:** хранит одноразовый токен подтверждения нового email при смене адреса аккаунта.
 
 ### Проверенная структура
-- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- **Согласовано пользователем:** `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`. PostgreSQL генерирует UUID автоматически; Go обычно не передаёт `id` при создании токена.
 - `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
 - `new_email VARCHAR(320) NOT NULL` — новый адрес в lowercase без внешних пробелов.
 - `token_hash VARCHAR(255) NOT NULL UNIQUE` — хранится только хэш токена.
