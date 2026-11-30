@@ -194,6 +194,9 @@ COMMENT ON COLUMN email_verification_tokens.user_id IS
 COMMENT ON COLUMN email_verification_tokens.token_hash IS
     'Cryptographic hash of the verification token; plaintext token is never stored. Unique per row.';
 
+COMMENT ON COLUMN email_verification_tokens.expires_at IS
+    'Absolute expiration timestamp with time zone; calculated by Go from the configured token TTL.';
+
 CREATE INDEX idx_email_verification_user
     ON email_verification_tokens(user_id);
 
