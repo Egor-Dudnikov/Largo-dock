@@ -153,6 +153,9 @@ CREATE INDEX idx_refresh_sessions_active
     ON refresh_sessions(user_id, expires_at)
     WHERE revoked_at IS NULL;
 
+COMMENT ON INDEX idx_refresh_sessions_active IS
+    'Partial index for non-revoked sessions; supports per-user active-session queries and enforcement of the five-session limit.';
+
 
 -- ============================================================
 -- 6. EMAIL VERIFICATION TOKENS
