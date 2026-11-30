@@ -51,6 +51,7 @@ Table refresh_sessions {
   id uuid [pk, default: `gen_random_uuid()`]
   user_id uuid [not null]
   token_hash varchar(255) [not null, unique]
+  device_info varchar(255) [note: 'Short, non-secret client description, e.g. Chrome / Windows']
   expires_at timestamptz [not null]
   last_used_at timestamptz
   revoked_at timestamptz
