@@ -125,6 +125,9 @@ CREATE TABLE refresh_sessions (
         CHECK (octet_length(token_hash) = 32)
 );
 
+COMMENT ON COLUMN refresh_sessions.revoked_at IS
+    'NULL while the session is not revoked; Go sets the revocation timestamp on logout or password change.';
+
 CREATE INDEX idx_refresh_sessions_user
     ON refresh_sessions(user_id);
 
