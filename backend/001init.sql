@@ -609,6 +609,17 @@ CREATE INDEX idx_training_user_created
 CREATE INDEX idx_training_tab
     ON training_sessions(tab_id);
 
+COMMENT ON TABLE training_sessions IS
+    'Stores detailed results for one user training session on a Tab. Ownership consistency between user_id and tab_id is validated by Go.';
+COMMENT ON COLUMN training_sessions.accuracy IS
+    'Training accuracy as a percentage from 0 to 100 inclusive.';
+COMMENT ON COLUMN training_sessions.note_results IS
+    'JSON array with per-note training results; the application contract is versioned by schema_version.';
+COMMENT ON COLUMN training_sessions.segment_results IS
+    'Optional JSON array with per-segment training results; the application contract is versioned by schema_version.';
+COMMENT ON COLUMN training_sessions.schema_version IS
+    'Version of the JSON result contract; must be greater than zero.';
+
 
 CREATE TABLE job_artifacts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
