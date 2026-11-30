@@ -9,6 +9,7 @@ All contracts are versioned and validated by Go before persistence. Python produ
 - `training_sessions.note_results` uses `training-note-results-v1.schema.json`.
 - `training_sessions.segment_results` is nullable; when present, it uses `training-segment-results-v1.schema.json`. Both training arrays use the `training_sessions.schema_version` column.
 - A breaking contract change increments the relevant version. Go rejects unsupported versions rather than silently interpreting them. Old readers must not reinterpret a newer payload.
+- The training API request contains `tab_id`, `duration_sec`, `schema_version`, `note_results`, and optional `segment_results`. The authenticated principal supplies `user_id`; Go/PostgreSQL generates the session ID. Go computes `accuracy`; it is not accepted as a trusted client field.
 
 ## Tab content v1
 
