@@ -140,6 +140,9 @@ COMMENT ON COLUMN refresh_sessions.created_at IS
 CREATE INDEX idx_refresh_sessions_user
     ON refresh_sessions(user_id);
 
+COMMENT ON INDEX idx_refresh_sessions_user IS
+    'Supports listing all refresh sessions for a user and revoking the user sessions.';
+
 CREATE INDEX idx_refresh_sessions_expires
     ON refresh_sessions(expires_at);
 
