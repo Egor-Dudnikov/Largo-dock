@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Largo Tab Content v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "time_signature",
+    "measures"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "time_signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "denominator": {
+          "type": "integer",
+          "enum": [
+            2,
+            4,
+            8,
+            16
+          ]
+        }
+      }
+    },
+    "measures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "notes",
+          "chords",
+          "strumming"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "beat",
+                "duration_beats",
+                "string_number",
+                "fret",
+                "pitch_midi",
+                "role",
+                "confidence"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "beat": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "duration_beats": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "string_number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "fret": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 36
+                },
+                "pitch_midi": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                },
+                "role": {
+                  "enum": [
+                    "melody",
+                    "chord",
+                    "bass",
+                    "ornament"
+                  ]
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "velocity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 127
+                },
+                "techniques": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "hammer_on",
+                      "pull_off",
+                      "bend",
+                      "slide",
+                      "dead_note"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "chords": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "beat",
+                "duration_beats",
+                "symbol",
+                "confidence"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "beat": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "duration_beats": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "symbol": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          },
+          "strumming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "beat",
+                "direction",
+                "muted",
+                "accented",
+                "confidence"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "beat": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "direction": {
+                  "enum": [
+                    "down",
+                    "up"
+                  ]
+                },
+                "muted": {
+                  "type": "boolean"
+                },
+                "accented": {
+                  "type": "boolean"
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

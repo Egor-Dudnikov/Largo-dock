@@ -1,0 +1,83 @@
+name: Database migrations
+
+on:
+  push:
+    branches:
+      - docs/db-design-review
+    paths:
+      - "backend/database/migrations/**"
+      - ".github/workflows/db-migrations.yml"
+  pull_request:
+    paths:
+      - "backend/database/migrations/**"
+      - ".github/workflows/db-migrations.yml"
+  workflow_dispatch:
+
+jobs:
+  postgres-migrations:
+    name: PostgreSQL 16 migration lifecycle
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: largo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d largo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/largo_test?sslmode=disable
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Install golang-migrate CLI
+        run: |
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Apply migrations to an empty database
+        run: migrate -path backend/database/migrations -database "$DATABASE_URL" up
+
+      - name: Verify initial schema
+        run: |
+          table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'")
+          test "$table_count" = "14"
+          type_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typtype = 'e'")
+          test "$type_count" = "2"
+          trigger_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'trg_%'")
+          test "$trigger_count" -gt "0"
+          migrate -path backend/database/migrations -database "$DATABASE_URL" version
+
+      - name: Verify repeated deploy is a no-op
+        run: |
+          migrate -path backend/database/migrations -database "$DATABASE_URL" up
+          table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'")
+          test "$table_count" = "14"
+
+      - name: Verify rollback on disposable database
+        run: |
+          migrate -path backend/database/migrations -database "$DATABASE_URL" down 1
+          table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'")
+          test "$table_count" = "0"
+          type_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typtype = 'e'")
+          test "$type_count" = "0"
+
+      - name: Verify clean re-apply after rollback
+        run: |
+          migrate -path backend/database/migrations -database "$DATABASE_URL" up
+          table_count=$(psql "$DATABASE_URL" -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'")
+          test "$table_count" = "14"

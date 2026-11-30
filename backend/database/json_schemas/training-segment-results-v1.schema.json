@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Largo Training Segment Results v1",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "segment_index",
+      "start_measure",
+      "end_measure",
+      "accuracy",
+      "total_notes",
+      "correct_count",
+      "wrong_pitch_count",
+      "missed_count",
+      "bad_timing_count"
+    ],
+    "properties": {
+      "segment_index": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "start_measure": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "end_measure": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "accuracy": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "total_notes": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "correct_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "wrong_pitch_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "missed_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "bad_timing_count": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}
