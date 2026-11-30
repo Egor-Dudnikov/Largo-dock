@@ -21,7 +21,7 @@
 | 3 | refresh_sessions | Auth | Проверена |
 | 4 | email_verification_tokens | Auth | Не проверена |
 | 5 | email_change_tokens | Auth | Не проверена |
-| 6 | password_reset_tokens | Auth | Не проверена |
+| 6 | password_reset_tokens | Auth | Проверена |
 | 7 | jobs | Audio & Jobs | Не проверена |
 | 8 | job_artifacts | Audio & Jobs | Не проверена |
 | 9 | outbox_events | Platform / Audio & Jobs | Не проверена |
@@ -149,6 +149,32 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - При успешном подтверждении Go проверяет хэш, срок действия, `used_at` и `revoked_at`, затем помечает токен использованным и подтверждает email пользователя в согласованной транзакции.
 
 Таблица проверена; дополнительных структурных проблем в SQL не выявлено.
+
+## 6. password_reset_tokens — проверена
+
+**Назначение:** хранит одноразовые токены для восстановления пароля пользователя.
+
+### Проверенная структура
+- `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`.
+- `user_id UUID NOT NULL` — FK на `users(id) ON DELETE CASCADE`.
+- `token_hash VARCHAR(255) NOT NULL UNIQUE` — хранится только хэш токена.
+- `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`.
+- `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+
+### Ограничения и индексы
+- `CHECK (expires_at > created_at)` исключает некорректный срок действия.
+- `UNIQUE (token_hash)` не допускает повторного сохранения одного хэша.
+- `idx_password_reset_user(user_id)` поддерживает выборку токенов пользователя.
+- `uq_password_reset_active` — частичный UNIQUE-индекс по `user_id` с условием `used_at IS NULL AND revoked_at IS NULL`. Он обеспечивает не более одного неиспользованного и неотозванного токена на пользователя. Истёкший токен также занимает это ограничение, пока Go явно не отзовёт его.
+- FK с `ON DELETE CASCADE` удаляет токены при удалении пользователя.
+
+### Границы ответственности Go
+- Go генерирует исходный токен, отправляет его пользователю и сохраняет только хэш.
+- Новый запрос сброса пароля отзывает предыдущий неиспользованный токен, включая истёкший, и создаёт новый.
+- При подтверждении Go проверяет хэш, срок действия, `used_at` и `revoked_at`, затем помечает токен использованным и меняет password hash в согласованной транзакции.
+- После успешной смены пароля Go отзывает все активные refresh-сессии пользователя.
+
+Таблица проверена. В SQL все перечисленные ограничения присутствовали; обнаруженное расхождение было в DBML — теперь DBML синхронизирован с DDL.
 
 ## 3. refresh_sessions — проверена
 
