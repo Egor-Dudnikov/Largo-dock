@@ -22,7 +22,7 @@
 | 4 | email_verification_tokens | Auth | Не проверена |
 | 5 | email_change_tokens | Auth | Не проверена |
 | 6 | password_reset_tokens | Auth | Проверена |
-| 7 | jobs | Audio & Jobs | Не проверена |
+| 7 | jobs | Audio & Jobs | Проверена |
 | 8 | job_artifacts | Audio & Jobs | Не проверена |
 | 9 | outbox_events | Platform / Audio & Jobs | Не проверена |
 | 10 | inbox_events | Platform / Audio & Jobs | Не проверена |
@@ -149,6 +149,34 @@ CHECK (status <> 'active' OR email_verified_at IS NOT NULL)
 - При успешном подтверждении Go проверяет хэш, срок действия, `used_at` и `revoked_at`, затем помечает токен использованным и подтверждает email пользователя в согласованной транзакции.
 
 Таблица проверена; дополнительных структурных проблем в SQL не выявлено.
+
+## 7. jobs — проверена
+
+**Назначение:** хранит каждую отдельную попытку генерации табулатуры и её жизненный цикл.
+
+### Проверенная структура и ограничения
+- UUID PK генерируется PostgreSQL; `user_id` обязателен и ссылается на `users(id) ON DELETE CASCADE`.
+- `parent_job_id` — nullable self-FK на предыдущую Job с `ON DELETE SET NULL`; Go обязан проверять, что родительская Job принадлежит тому же пользователю.
+- `status` использует enum `job_status`; начальное значение — `pending`.
+- `progress` nullable, CHECK допускает только NULL или значения 0–100.
+- `audio_object_key` обязателен; `audio_format` ограничен MP3/WAV; `audio_size_bytes > 0`; если `duration_sec` задан, он должен быть больше нуля.
+- `parameters JSONB NOT NULL` ограничен JSON-объектом.
+- CHECK запрещает `parent_job_id = id`.
+- `created_at` и `updated_at` задаются PostgreSQL; `updated_at` обновляется триггером.
+- `started_at`, `completed_at`, `error_code` и `error_message` nullable.
+
+### Индексы
+- `idx_jobs_user_created(user_id, created_at DESC)` — история Job пользователя в обратном хронологическом порядке.
+- `idx_jobs_status(status)` — выборка по статусу для обработки/мониторинга.
+- `idx_jobs_parent(parent_job_id)` — поиск дочерних retry-попыток.
+
+### Границы ответственности Go
+- Каждая попытка генерации — отдельная Job; retry создаёт новую запись и может повторно использовать тот же исходный MinIO object.
+- Go проверяет владельца родительской Job, валидирует переходы статусов и входящие события Python.
+- Job и соответствующее Outbox-событие создаются в одной транзакции.
+- При удалении пользователя Job удаляются каскадно; удаление родительской Job обнуляет `parent_job_id` у дочерних записей.
+
+SQL-структура проверена. Обнаруженное расхождение было в DBML: отсутствовали шесть CHECK-ограничений и DESC-сортировка индекса; DBML синхронизирован с SQL.
 
 ## 6. password_reset_tokens — проверена
 
