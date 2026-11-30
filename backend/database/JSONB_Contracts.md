@@ -46,10 +46,10 @@ The four statuses are mutually exclusive, matching the current scoring pipeline.
 
 Each item summarizes a contiguous range of measures. Measures are 1-based and inclusive. Counts partition the segment's expected notes:
 `total_notes = correct_count + wrong_pitch_count + missed_count + bad_timing_count`.
-Segment accuracy is `correct_count / total_notes * 100`. The top-level `training_sessions.accuracy` is calculated by the same formula across all expected notes in the session, not as an average of segment percentages.
+Segment accuracy is `correct_count / total_notes * 100`. The top-level `training_sessions.accuracy` is calculated by Go using the same formula across all expected notes in the session, not as an average of segment percentages. The client must not be trusted to supply this aggregate: Go derives it from validated `note_results`. Go also derives/validates segment counts and accuracy against the Tab and note results.
 
 ## Validation and ownership
 
-Go validates JSON Schema and semantic constraints (unique IDs, measure boundaries, tuning consistency, note references, count arithmetic) before inserting. JSON Schema handles shape and primitive ranges; cross-field and cross-document rules are enforced in Go. The frontend is not trusted as the validation boundary.
+Go validates JSON Schema and semantic constraints (unique IDs, measure boundaries, tuning consistency, note references, count arithmetic) before inserting. Go derives the persisted overall accuracy from note statuses rather than trusting a client-supplied aggregate. JSON Schema handles shape and primitive ranges; cross-field and cross-document rules are enforced in Go. The frontend is not trusted as the validation boundary.
 
 `tabs.tuning` is required for a generated guitar Tab in MVP even though the database column remains nullable for compatibility with legacy/imported data. If absent, the Tab is not eligible for fretboard rendering or note-accurate training until a valid tuning is supplied.
