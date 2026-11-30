@@ -471,7 +471,10 @@ CREATE TABLE tabs (
         CHECK (schema_version > 0),
 
     CONSTRAINT chk_tabs_content_object
-        CHECK (JSONB_TYPEOF(content) = 'object')
+        CHECK (JSONB_TYPEOF(content) = 'object'),
+
+    CONSTRAINT chk_tabs_tuning_object
+        CHECK (tuning IS NULL OR JSONB_TYPEOF(tuning) = 'object')
 );
 
 CREATE TRIGGER trg_tabs_updated_at
@@ -484,11 +487,11 @@ COMMENT ON TABLE tabs IS
 COMMENT ON COLUMN tabs.job_id IS
     'Unique Job reference; deleting the Job cascades to its Tab.';
 COMMENT ON COLUMN tabs.content IS
-    'Tab content stored as a JSON object. The detailed JSON contract is versioned by schema_version.';
+    'Tab content follows backend/database/json_schemas/tab-content-v1.schema.json. Its root schema_version must match the schema_version column; Go validates the JSON Schema and semantic constraints.';
 COMMENT ON COLUMN tabs.tuning IS
-    'Optional tuning metadata; the exact JSON contract is to be defined.';
+    'Optional tuning object following backend/database/json_schemas/tab-tuning-v1.schema.json. Go validates string numbering and pitch consistency with notes.';
 COMMENT ON COLUMN tabs.schema_version IS
-    'Version of the Tab content schema; must be greater than zero.';
+    'Version of the Tab content schema; must be greater than zero and match content.schema_version.';
 
 
 -- ============================================================
@@ -620,9 +623,9 @@ COMMENT ON TABLE training_sessions IS
 COMMENT ON COLUMN training_sessions.accuracy IS
     'Training accuracy as a percentage from 0 to 100 inclusive.';
 COMMENT ON COLUMN training_sessions.note_results IS
-    'JSON array with per-note training results; the application contract is versioned by schema_version.';
+    'JSON array following backend/database/json_schemas/training-note-results-v1.schema.json; contract version is training_sessions.schema_version.';
 COMMENT ON COLUMN training_sessions.segment_results IS
-    'Optional JSON array with per-segment training results; the application contract is versioned by schema_version.';
+    'Optional JSON array following backend/database/json_schemas/training-segment-results-v1.schema.json; contract version is training_sessions.schema_version.';
 COMMENT ON COLUMN training_sessions.schema_version IS
     'Version of the JSON result contract; must be greater than zero.';
 
