@@ -540,6 +540,26 @@ CREATE INDEX idx_training_tab
     ON training_sessions(tab_id);
 
 
+CREATE TABLE job_artifacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    job_id UUID NOT NULL
+        REFERENCES jobs(id) ON DELETE CASCADE,
+
+    artifact_type VARCHAR(50) NOT NULL,
+    object_key TEXT NOT NULL UNIQUE,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_job_artifacts_job_id
+    ON job_artifacts(job_id);
+
+CREATE INDEX idx_job_artifacts_job_created
+    ON job_artifacts(job_id, created_at);
+
 -- ============================================================
 -- END OF MIGRATION
 -- ============================================================
