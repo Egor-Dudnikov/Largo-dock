@@ -326,8 +326,8 @@ SQL-структура проверена. Обнаруженное расхож
 - `job_id UUID NOT NULL UNIQUE` — FK на `jobs(id) ON DELETE CASCADE`. Одна Job может создать не более одной Tab.
 - `title VARCHAR(255) NULL` — необязательное название.
 - `bpm NUMERIC(6,2) NULL` — необязательный темп.
-- `tuning JSONB NULL` — необязательные данные строя; точный JSON-контракт остаётся открытым.
-- `content JSONB NOT NULL` — содержимое табулатуры; CHECK требует JSON object.
+- `tuning JSONB NULL` — объект строя по `json_schemas/tab-tuning-v1.schema.json`; nullable для совместимости с импортированными/старыми данными.
+- `content JSONB NOT NULL` — документ табулатуры v1 по `json_schemas/tab-content-v1.schema.json`; CHECK требует JSON object.
 - `schema_version INTEGER NOT NULL` — версия структуры содержимого.
 - `created_at`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`; `updated_at` обновляется триггером.
 
@@ -336,15 +336,17 @@ SQL-структура проверена. Обнаруженное расхож
 - `CHECK (bpm IS NULL OR bpm > 0)`.
 - `CHECK (schema_version > 0)`.
 - `CHECK (JSONB_TYPEOF(content) = 'object')`.
+- `CHECK (tuning IS NULL OR JSONB_TYPEOF(tuning) = 'object')`.
 - Отдельный индекс по `job_id` не нужен: его покрывает UNIQUE-индекс.
 - FK с `ON DELETE CASCADE` удаляет Tab при удалении Job.
 
 ### Границы ответственности Go
 - Go проверяет владельца через `jobs.user_id`; отдельный `user_id` в таблицу не добавляется.
 - В MVP Tab доступна для просмотра и тренировок; редактирование отложено на post-MVP.
-- Go и Python должны соблюдать версионирование `content`; точный JSONB-контракт `content` и `tuning` нужно определить отдельно.
+- Python формирует `content` v1; Go проверяет JSON Schema и семантические правила: уникальные ID нот/событий, последовательные номера тактов, позиции внутри такта, согласованность MIDI pitch со строем/ладом/каподастром. `content.schema_version` должен совпадать с колонкой `schema_version`.
+- Для сгенерированной Tab строй обязателен на уровне приложения, хотя колонка остаётся nullable для совместимости с импортированными данными. Без строя Tab нельзя использовать для корректного отображения грифа и тренировки по нотам.
 
-Таблица проверена. Структурные ограничения SQL отражены в DBML; JSONB-контракты остаются отдельной открытой задачей.
+Таблица проверена. JSONB-контракты зафиксированы в `JSONB_Contracts.md` и `json_schemas/`; SQL и DBML синхронизированы.
 
 ## 12. folders — проверена
 
@@ -404,8 +406,8 @@ SQL-структура проверена. Обнаруженное расхож
 - `tab_id UUID NOT NULL` — FK на `tabs(id) ON DELETE CASCADE`.
 - `accuracy NUMERIC(5,2) NOT NULL` — итоговая точность в процентах.
 - `duration_sec INTEGER NOT NULL` — длительность тренировки в секундах.
-- `note_results JSONB NOT NULL` — массив результатов по нотам.
-- `segment_results JSONB NULL` — необязательный массив результатов по сегментам.
+- `note_results JSONB NOT NULL` — массив результатов по нотам по `json_schemas/training-note-results-v1.schema.json`; каждая запись ссылается на стабильный `note_id` из Tab.
+- `segment_results JSONB NULL` — необязательный массив агрегатов по непрерывным диапазонам тактов по `json_schemas/training-segment-results-v1.schema.json`.
 - `schema_version INTEGER NOT NULL DEFAULT 1` — версия JSON-контракта результатов.
 - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 
@@ -422,16 +424,16 @@ SQL-структура проверена. Обнаруженное расхож
 ### Границы ответственности Go
 - Go проверяет, что Tab принадлежит тому же пользователю, чей `user_id` указан в TrainingSession. Владение Tab определяется через `tabs → jobs → users`.
 - FK проверяют существование пользователя и Tab по отдельности, но не гарантируют совпадение владельцев; это бизнес-правило проверяет Go.
-- JSONB-контракты `note_results` и `segment_results` должны валидироваться приложением и версионироваться через `schema_version`; точные структуры остаются открытой задачей.
-- `accuracy` хранится как процент от 0 до 100 включительно.
+- Go проверяет JSON Schema и семантику: каждая ожидаемая нота представлена ровно один раз; `note_id` существует в Tab; пропущенная нота имеет NULL для сыгранных значений; отклонения подписаны как played minus expected; счётчики сегмента суммируются в `total_notes`.
+- `accuracy` хранится как процент от 0 до 100 включительно и вычисляется как `correct_count / total_notes * 100`; общая точность сессии считается по всем ожидаемым нотам, а не как среднее сегментных процентов.
 
-Таблица проверена. Структурные ограничения SQL синхронизированы с DBML; точные JSONB-контракты остаются открытыми.
+Таблица проверена. JSONB-контракты v1 зафиксированы в `JSONB_Contracts.md` и `json_schemas/`; SQL и DBML синхронизированы.
 
 ## Системные проверки после аудита таблиц
 - [x] Проверить все связи и кардинальности.
 - [x] Проверить каскадное удаление и cross-user ownership; проверки владельца Folder/Tab и TrainingSession выполняются Go.
 - [x] Сверить индексы с основными сценариями выборки, ограничения UNIQUE и каскадного удаления.
-- [ ] Согласовать JSONB-контракты.
+- [x] Согласовать и зафиксировать JSONB-контракты v1 для Tab, tuning и TrainingSession.
 - [ ] Проверить lifecycle объектов MinIO.
 - [x] Зафиксировать транзакционные границы Outbox/Inbox: Job + Outbox создаются атомарно; Inbox + изменение Job/создание Tab фиксируются до ACK.
 - [x] Зафиксировать deletion ledger и порядок восстановления из backup.
