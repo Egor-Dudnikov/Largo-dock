@@ -315,6 +315,8 @@ Ref: tabs.job_id - jobs.id [delete: cascade]
 // Folder <-> Tab relations
 
 Ref: folder_tabs.folder_id > folders.id [delete: cascade]
+Ref: job_artifacts.job_id > jobs.id [delete: cascade]
+
 Ref: folder_tabs.tab_id > tabs.id [delete: cascade]
 
 // Training sessions
@@ -323,16 +325,21 @@ Ref: training_sessions.user_id > users.id [delete: cascade]
 Ref: training_sessions.tab_id > tabs.id [delete: cascade]
 
 Table job_artifacts {
-  id uuid [pk]
-  job_id uuid [not null, ref: > jobs.id]
+  id uuid [pk, default: `gen_random_uuid()`]
+  job_id uuid [not null]
   artifact_type varchar(50) [not null]
   object_key text [not null, unique]
   content_type varchar(100) [not null]
   size_bytes bigint [not null]
-  created_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `size_bytes > 0` [name: 'chk_job_artifacts_size']
+  }
 
   indexes {
-    job_id
-    (job_id, created_at)
+    (job_id, created_at) [name: 'idx_job_artifacts_job_created']
   }
+
+  Note: 'Each artifact belongs to one Job. Deleting the Job cascades to artifact metadata; object cleanup in MinIO is handled by the account/job cleanup workflow.'
 }
