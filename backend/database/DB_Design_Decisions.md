@@ -33,6 +33,8 @@
 
 - **Согласовано для `refresh_sessions`:** `user_id UUID NOT NULL` с FK на `users(id)` и `ON DELETE CASCADE`. Go задаёт владельца при создании сессии; удаление пользователя автоматически удаляет его refresh-сессии.
 
+- **Согласовано для `refresh_sessions`:** `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`; PostgreSQL генерирует UUID по умолчанию, поэтому Go обычно не передаёт `id` при создании сессии.
+
 ## Jobs и генерация
 - Каждая попытка генерации — отдельная Job.
 - Retry создаёт новую Job; предыдущая сохраняется.
