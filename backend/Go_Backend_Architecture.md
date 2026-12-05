@@ -212,7 +212,7 @@ Users & Profiles остаётся внутренним Go-модулем, а н�
 6. Celery worker получает задачу через RabbitMQ broker, читает входной объект из MinIO и выполняет pipeline.
 7. Python сохраняет артефакты в MinIO и публикует события `progress/completed/failed` через согласованный event contract; Celery result backend не является источником истины для Job.
 8. Go consumer валидирует событие, идемпотентно обновляет Job и сохраняет метаданные результата в PostgreSQL.
-9. React открывает SSE-поток `GET /api/v1/jobs/{job_id}/events` и получает события статуса/прогресса; при переподключении клиент может запросить актуальное состояние через `GET /api/v1/jobs/{job_id}`.
+9. React открывает SSE-поток `GET /api/v1/jobs/{job_id}/events`. При каждом подключении первое событие `snapshot` содержит текущее состояние Job. Если Job уже завершилась или завершилась с ошибкой, Go отправляет `snapshot` и закрывает поток. В остальных случаях клиент получает `progress`, `completed` или `failed`; после `completed` или `failed` поток закрывается. При обрыве клиент переподключается с экспоненциальной задержкой. `Last-Event-ID` сервер игнорирует. `GET /api/v1/jobs/{job_id}` остаётся резервным способом получить текущий статус.
 10. Go проверяет владельца и статус, после чего отдаёт одну итоговую Tab для Job и краткоживущие ссылки на артефакты.
 
 ## 8. Надёжность и безопасность
@@ -293,7 +293,7 @@ backend-go/
 2. Какова семантика прогресса Job и какие этапы/проценты публикуются?
 3. Входят ли ручное редактирование табулатур и экспорт PDF/GP5 в первую версию?
 4. Нужна ли административная панель после MVP и какие роли/permissions она потребует?
-5. Каковы точные SSE event types, heartbeat interval, reconnect policy и поддержка `Last-Event-ID`?
+5. Подтверждаем ли интервал heartbeat в 15 секунд? В [OpenAPI](../openapi.yml) он пока помечен `x-proposed`.
 6. Какой формат и политика хранения результата Celery применяются? Celery result backend не должен подменять PostgreSQL как источник истины Job.
 
 Уже утверждены и не являются открытыми вопросами: MP3/WAV only; YouTube/URL ingestion — post-MVP; Job 1:0..1 Tab; SSE; Celery + RabbitMQ; Go владеет Job state; refresh token rotation отсутствует в MVP; account deletion выполняется через hard delete после MinIO cleanup с независимым deletion ledger; отдельные `training_events` и `security_audit_events` в MVP не создаются.
