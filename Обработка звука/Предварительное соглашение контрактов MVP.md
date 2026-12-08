@@ -2,7 +2,7 @@
 
 ## 1. Назначение и обозначения
 
-Документ предлагает конкретные поля входов и выходов модулей, их типы, потребителей, место хранения и способ передачи. Область — генерация табулатуры и её взаимодействие с Go, редактором, плеером и проверкой игры. [Baseline](<Baseline генератора табулатуры.md>) использует те же документы, но выполняет только свой профиль стадий.
+Документ предлагает конкретные поля входов и выходов модулей, их типы, потребителей, место хранения и способ передачи. Область — генерация табулатуры и её взаимодействие с Go, редактором, плеером и проверкой игры.
 
 Это предварительная спецификация, приоритет имеют [архитектура аудиочасти](<Архитектура обработки звука.md>), [модули генерации](<Модули генерации табулатуры.md>) и [модули проверки игры](<Модули проверки качества игры.md>). 
 - Поле обязательно, если после имени нет `?`. В типе `T|null` null разрешён, но поле должно присутствовать.
@@ -13,21 +13,23 @@
 - Таблицы документов описывают содержимое `data`. К сохраняемому документу добавляется общая оболочка Document<T\>.
 - Карты вида `map<string,Ref>` имеют именованные ключи. Поля конкретной стадии не прячутся в произвольном общем JSON.
 
+Согласованные структуры для Go и API закреплены в [JSON Schema MVP v2](../../backend/database/json_schemas/mvp-v2.schema.json) и [OpenAPI](../../openapi.yml). Набор backend v2 заменяет прежние плоские форматы; версия каждого Document остаётся строкой `1.0`. Целевое хранение и переход со старой БД описаны в [контрактах JSONB](../../backend/database/JSONB_Contracts.md); миграции хранения ещё предстоят.
+
 ## 2. Общие структуры
 
 ### 2.1. Document<T\> и происхождение
 
-| Поле оболочки | Тип | Кто заполняет и для чего |
-| --- | --- | --- |
-| `contract_type` | string | Производитель; например, `audio.note_observations`, определяет схему data. |
-| `schema_version` | string | Предлагаемая начальная версия `1.0`, независима для каждого типа документа. |
-| `document_id` | UUID | Производитель; ID неизменяемого документа. |
-| `created_at` | UTC | Время создания, не время ноты в аудио. |
-| `run_id` | UUID\|null | Исполнитель анализа; null для документов вне анализа. |
-| `provenance` | Provenance | Происхождение данных. |
-| `data` | T | Поля соответствующего контракта ниже. |
+| Поле оболочки    | Тип        | Кто заполняет и для чего                                                    |
+| ---------------- | ---------- | --------------------------------------------------------------------------- |
+| `contract_type`  | string     | Производитель; например, `audio.note_observations`, определяет схему data.  |
+| `schema_version` | string     | Предлагаемая начальная версия `1.0`, независима для каждого типа документа. |
+| `document_id`    | UUID       | Производитель; ID неизменяемого документа.                                  |
+| `created_at`     | UTC        | Время создания.                                                             |
+| `run_id`         | UUID\|null | Исполнитель анализа; null для документов вне анализа.                       |
+| `provenance`     | Provenance | Происхождение данных.                                                       |
+| `data`           | T          | Поля соответствующего контракта ниже.                                       |
 
-Provenance содержит `producer:string`, `implementation_version:string`, `code_revision:string`, `config_sha256:Hash`, `input_refs:Ref[]`, `model_bundle_ref:Ref|null`. При ручном вводе/разметке producer равен manual/reference. Если конфигурация не применима, config_sha256 — хеш сохранённой пустой конфигурации. Первичный ввод имеет пустой input_refs.
+Provenance содержит `producer:string`, `implementation_version:string`, `code_revision:string`, `config_sha256:Hash`, `input_refs:Ref[]`, `model_bundle_ref:Ref|null`. При ручном вводе/разметке producer равен manual/reference. Если конфигурация не применима, config_sha256 — хеш сохранённой пустой конфигурации. Первичный ввод имеет пустой input_refs. Поле contract_type совпадает с названием структуры: TabRevision, ChordAnalysis, StrumAnalysis, TrainingSession или TrainingReport.
 
 `document_id` обозначает документ, `artifact_id` — его физический артефакт. Экспорт или преобразование формата получает другой artifact_id. Изменённый документ получает новый document_id. ID не выводятся из номера элемента массива.
 
@@ -37,15 +39,17 @@ Provenance содержит `producer:string`, `implementation_version:string`, 
 | --- | --- | --- |
 | `artifact_id` | UUID | Реестр артефактов и все ссылки. |
 | `document_id` | UUID\|null | ID JSON-документа; null для аудио/массива/экспорта. |
-| `kind` | string | Логический тип: source_audio, notes_raw, rhythm, musicxml и т. п. |
-| `media_type` | string | Декодер: application/json, audio/wav и т. п. |
+| `artifact_type` | string | Логический тип: source_audio, notes_raw, rhythm, musicxml и т. п. |
+| `content_type` | string | Декодер: application/json, audio/wav и т. п. |
 | `sha256` | Hash | Проверка содержимого и отпечаток входов стадии. |
 | `size_bytes` | int&gt;=0 | Проверка полноты записи. |
 | `contract_type` | string\|null | Тип Document для структурированных данных. |
 | `schema_version` | string\|null | Версия его схемы, иначе null. |
 | `storage` | StorageLocator | Адрес для адаптера хранения; не пользовательский URL. |
 
-StorageLocator: `{backend:local|minio, space:audio|artifacts, key:string}`. В baseline файл лежит в `<artifact_root>/<space>/<key>`. В MVP space=audio соответствует приватному `largo-{env}-audio`, space=artifacts — `largo-{env}-artifacts`. Окружение задаёт адаптер, а модуль вызывает `store.read(ref)` без разбора bucket или пути.
+StorageLocator: `{backend:local|minio, space:audio|artifacts, object_key:string}`. В baseline файл лежит в `<artifact_root>/<space>/<object_key>`. В MVP space=audio соответствует приватному `largo-{env}-audio`, space=artifacts — `largo-{env}-artifacts`. Окружение задаёт адаптер, а модуль вызывает `store.read(ref)` без разбора bucket или пути.
+
+ArtifactRef и публичный Artifact используют одни artifact_id, artifact_type и content_type. В PostgreSQL artifact_id соответствует job_artifacts.id, а storage.object_key — job_artifacts.object_key; первичный ключ таблицы сохраняет имя id. Artifact_type обозначает вид артефакта, contract_type — схему содержимого JSON-документа. Поле kind у Confidence описывает смысл оценки уверенности и остаётся без изменения.
 
 Ключ оригинала: `assets/{asset_id}/original.{ext}`. Ключ выходного файла стадии: `runs/{run_id}/stages/{stage_name}/{attempt_id}/{artifact_id}.{ext}`. Manifest: тот же префикс и `manifest.json`. Подписанные URL не сохраняются в Ref, документах и сообщениях очереди.
 
@@ -60,7 +64,7 @@ StorageLocator: `{backend:local|minio, space:audio|artifacts, key:string}`. В b
 | Layer&lt;T&gt; | `availability:available\|not_run\|unsupported\|failed`, `coverage:SourceSpan[]`, `events:T[]\|null`, `issues:Issue[]` | При available events — массив, включая пустой; иначе null. |
 | Instrument | `strings:{string_number:int,open_pitch_midi:int}[]`, `capo_fret:int>=0`, `max_fret:int>=0` | Струна 1 — самая тонкая, open_pitch_midi — высота без каподастра. |
 
-Fret считается от каподастра. Звучащая высота = open_pitch_midi + capo_fret + fret. Max_fret — последний физический лад инструмента; проверяется capo_fret + fret <= max_fret. Экспортёр переводит соглашение во внешний формат. Unknown не подменяется false или нулём. Пустой доступный слой означает отсутствие найденных событий только в указанном покрытии. Not_run не доказывает отсутствие звука.
+Fret считается от каподастра. Звучащая высота = open_pitch_midi + capo_fret + fret. Max_fret — последний физический лад инструмента; проверяется capo_fret + fret <= max_fret. Экспортёр переводит соглашение во внешний формат. В API используется тот же Instrument внутри Tab.content.data.instrument; отдельной копии tuning нет. Текстовое open_note вычисляется для отображения. Unknown не подменяется false или нулём. Пустой доступный слой означает отсутствие найденных событий только в указанном покрытии. Not_run не доказывает отсутствие звука.
 
 ## 3. Где сохраняются данные
 
@@ -77,12 +81,13 @@ Fret считается от каподастра. Звучащая высота
 | Принятые результаты стадий | `<registry_root>/runs/{run_id}/stages/{stage_name}.json` | Предлагаемая analysis_stages | Локальный реестр / только Go. |
 | Кандидат TabRevision | JSON стадии assemble | MinIO artifacts | Python пишет; Go принимает. |
 | Tab и принятые редакции | Локальный просмотр читает JSON кандидата | tabs и предлагаемая tab_revisions, content JSONB — принятый снимок | Go пишет; браузер получает через Go. |
+| Карта времени принятой табулатуры | Ref из TabRevision.rhythm_ref | tabs.rhythm_ref — ArtifactRef на Document<RhythmAnalysis> в MinIO artifacts; артефакт зарегистрирован в job_artifacts | Go сохраняет ссылку; API выдаёт её плееру и оценщику. |
 | Экспорты и DisplayMapping | Файлы export в artifacts | MinIO artifacts, индексы артефактов у Go | Экспортёр пишет; плеер читает. |
-| Правки | JSON в локальном эксперименте при его наличии | Предлагаемая tab_edit_operations | Go принимает, Python читает принятый набор. |
+| Правки (post-MVP) | JSON в локальном эксперименте при его наличии | Предлагаемая tab_edit_operations | Go принимает, Python читает принятый набор. |
 | События тренировки | IndexedDB до подтверждения сервера | Предлагаемая training_event_batches | Браузер создаёт; Go валидирует и сохраняет. |
 | Итоги тренировки | Локальная копия сессии | training_sessions и предлагаемая training_reports | Go сохраняет проверенные результаты. |
 
-Новые таблицы — предложение, а не применённая миграция. Их минимальные поля:
+Новые таблицы — предложение, а не применённая миграция. TabRevision остаётся неизменяемым снимком результата MVP; tab_edit_operations, история ручных правок и указатели черновой/опубликованной версии потребуются с редактором после MVP. Их минимальные поля:
 
 | Таблица | Поля |
 | --- | --- |
@@ -95,7 +100,7 @@ Fret считается от каподастра. Звучащая высота
 
 Поля записей состояния имеют следующие типы: все ID — UUID, ссылки — Ref в JSONB, input_fingerprint — Hash, даты — UTC, graph_version/stage_name — string. AnalysisRun.state принимает pending/running/completed/failed/cancelled; AnalysisStage.state — pending/running/proposed/accepted/rejected/failed/cancelled. Это вычислительные состояния, а не расширение публичной машины состояний Job. Для непринятого результата manifest_ref/accepted_at могут быть null. AnalysisRun содержит явный result_manifest_ref=null до завершения.
 
-В tabs добавляются указатели текущей черновой и опубликованной редакции. Исходные и принятые файлы сохраняются, пока нужны связанным Job, редакциям и сессиям. Временные карты моделей имеют отдельную политику хранения. Сверка осиротевших объектов учитывает промежуточные стадии активного анализа; отсутствие строки итогового экспорта само по себе не разрешает удаление.
+После MVP в tabs добавляются указатели текущей черновой и опубликованной редакции. Исходные и принятые файлы сохраняются, пока нужны связанным Job, редакциям и сессиям. Временные карты моделей имеют отдельную политику хранения. Сверка осиротевших объектов учитывает промежуточные стадии активного анализа; отсутствие строки итогового экспорта само по себе не разрешает удаление.
 
 ## 4. Как данные передаются между стадиями
 
@@ -191,12 +196,12 @@ StageManifest.data: `run_id:UUID`, `stage_name:string`, `attempt_id:UUID`, `inpu
 | rhythm / ритм | prepared; anchors → RhythmAnchors при наличии | rhythm → RhythmAnalysis; raw_rhythm → ModelOutput при сохранении | quantize, chords, strums, export, плеер, оценщик. |
 | transcribe / транскрипция | prepared, sources | notes_raw → NoteObservationSet; raw_transcription → ModelOutput при сохранении | postprocess, оценщик. |
 | postprocess / обработка нот | notes_raw; raw_transcription при необходимости | notes → NoteObservationSet; note_changes → NoteChangeSet | select, chords, strums, quantize, оценщик. |
-| select / выбор партии | sources, notes; choice → PartChoice при нескольких источниках | selection → GuitarPartSelection | chords, strums, quantize, редактор. |
-| chords / аккорды | prepared, sources, rhythm, notes, selection | chords → ChordAnalysis | quantize, редактор, оценщик. |
-| strums / бой | prepared, sources, rhythm, notes, selection | strums → StrumAnalysis | quantize, редактор, оценщик. |
-| quantize / согласование и запись | notes, selection, rhythm, chords, strums; techniques/lyrics/arrangement при включении | score → ScoreDraft | fingering, assemble, редактор, оценщик. |
+| select / выбор партии | sources, notes; choice → PartChoice при нескольких источниках | selection → GuitarPartSelection | chords, strums, quantize, редактор (post-MVP). |
+| chords / аккорды | prepared, sources, rhythm, notes, selection | chords → ChordAnalysis | quantize, редактор (post-MVP), оценщик. |
+| strums / бой | prepared, sources, rhythm, notes, selection | strums → StrumAnalysis | quantize, редактор (post-MVP), оценщик. |
+| quantize / согласование и запись | notes, selection, rhythm, chords, strums; techniques/lyrics/arrangement при включении | score → ScoreDraft | fingering, assemble, редактор (post-MVP), оценщик. |
 | fingering / аппликатура | score | fingering → FingeringResult | assemble, оценщик. |
-| assemble / сборка и проверка | score, fingering, rhythm, selection | tab_revision → TabRevision; validation → ValidationReport | export, Go, редактор. |
+| assemble / сборка и проверка | score, fingering, rhythm, selection | tab_revision → TabRevision; validation → ValidationReport | export, Go, редактор (post-MVP). |
 | export / экспорт | tab_revision, validation, rhythm; source → AudioAsset | exports → ExportBundle; display_mapping → DisplayMapping; musicxml или alphatex, midi → файлы экспортов | Go, плеер, оценщик. |
 | evaluate / эксперименты | dataset → DatasetRevision; protocol → EvaluationProtocol; ссылки на сравниваемые результаты | experiment → ExperimentReport | Разработчик; не меняет музыку. |
 
@@ -321,25 +326,25 @@ PartChoice.data: `source_analysis_ref:Ref`, `primary_part_id:UUID`, `base_select
 | `selected_intervals` | `{span:SourceSpan,source_part_id:UUID,review_required:bool}[]` | Аккорды, бой, квантование. |
 | `included` | SelectedObservation[] | Конкретные выбранные события. |
 | `excluded` | `{observation:EventRef,reason_code:string}[]` | Не вошедшие события. |
-| `switches` | `{source_sec:Sec,from_part_id:UUID,to_part_id:UUID,review_required:bool}[]` | Редактор и проверка переходов. |
+| `switches` | `{source_sec:Sec,from_part_id:UUID,to_part_id:UUID,review_required:bool}[]` | Проверка и пометки переходов; редактор — post-MVP. |
 | `issues` | Issue[] | Неразрешённые источники/продолжения. |
 
 SelectedObservation: `observation:EventRef`, `source_part_id:UUID`, `selected_span:SourceSpan`, `attack_included:bool`, `review_required:bool`, `excluded_properties:string[]`. Исходные границы — в NoteObservation, выбранные — здесь. Если нота началась до перехода, attack_included=false; новая атака не создаётся. До правки проблемные атака/удержание исключены из оценки; продолжение не связывается автоматически с нотой другого исполнителя.
 
 ### 6.6. ChordAnalysis и StrumAnalysis
 
-Оба документа: `source_asset_id:UUID`, `rhythm_revision:UUID`, `selection_revision:UUID`, `layer:Layer<T>`. Пишут chords/strums; читают quantize, редактор, оценщик. В baseline availability=not_run, events=null; сохраняется отдельный маленький документ для явного входа quantize.
+Оба документа: `source_asset_id:UUID`, `rhythm_revision:UUID`, `selection_revision:UUID`, `layer:Layer<T>`. Пишут chords/strums; читают quantize, редактор (post-MVP), оценщик. В baseline availability=not_run, events=null; сохраняется отдельный маленький документ для явного входа quantize.
 
 | Событие | Поля |
 | --- | --- |
 | ChordEvent | chord_id:UUID, source_span:SourceSpan, scope:guitar/accompaniment, symbol:Property&lt;string&gt;, inversion:Property&lt;string&gt;, source_part_ids:UUID[], observation_refs:EventRef[], issues:Issue[]. Подтверждённое отсутствие обозначается symbol=no_chord, неизвестность — state=unknown. |
 | StrumEvent | strum_id:UUID, source_sec:Sec, source_part_ids:UUID[], observation_refs:EventRef[], direction:Property&lt;down/up&gt;, muted:Property&lt;bool&gt;, accented:Property&lt;bool&gt;, pattern:Property&lt;string&gt;, issues:Issue[]. |
 
-Здесь сохраняются акустические времена; нотные позиции появляются в ScoreDraft. Аккорд сопровождения не заставляет удалять подтверждённую гитарную ноту. Unknown направления не удаляет сам удар.
+Здесь сохраняются акустические времена; нотные позиции появляются в ScoreDraft. Аккорд сопровождения не заставляет удалять подтверждённую гитарную ноту. Unknown направления не удаляет сам удар. Единое имя слоя в снимке и API — strums; StrumAnalysis и StrumEvent сохраняют акустические времена, а strum_positions — музыкальные позиции. Плоские TabStrum/strumming не используются как отдельный первичный формат.
 
 ### 6.7. ScoreDraft
 
-Пишет quantize; читают fingering, assemble, редактор и оценщик.
+Пишет quantize; читают fingering, assemble, редактор (post-MVP) и оценщик.
 
 | Поле | Тип | Использование |
 | --- | --- | --- |
@@ -362,7 +367,7 @@ ScorePosition: `measure_id:UUID`, `voice_id:UUID`, `beat:Beat` от начала
 
 | Поле ScoreNote                   | Тип                                                | Использование                                                                            |
 | -------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `score_note_id`                  | UUID                                               | Струны, редактор, mapping, тренировка.                                                   |
+| `score_note_id`                  | UUID                                               | Струны, редактор (post-MVP), mapping, тренировка.                                                   |
 | `observation_refs`               | EventRef[]                                         | Для ручной вставки пусто, происхождение — операция правки.                               |
 | `generated_note_ref`             | EventRef\|null                                     | Нота из ArrangementPlan; null для обычной транскрипции.                                  |
 | `position`                       | ScorePosition                                      | Музыкальная позиция.                                                                     |
@@ -378,6 +383,8 @@ ScorePosition: `measure_id:UUID`, `voice_id:UUID`, `beat:Beat` от начала
 
 Одна исходная нота может дать несколько связанных ScoreNote. Для частей через такт selected_span сохраняет соответствующую часть выбранного исполнения, а полные исходные границы доступны по observation_refs. Лига не доказывается одним совпадением высоты между разными источниками. Пауза записи не доказывает акустическую тишину при неполном распознавании.
 
+ScoreNote в Python и в Tab.content сохраняет один score_note_id; MatchResult и ExpectedOccurrence ссылаются на тот же UUID без перенумерации при выдаче через API. Observation_id обозначает исходное наблюдение, а expected_occurrence_id — отдельное исполнение ноты; они не заменяют score_note_id.
+
 ### 6.8. FingeringResult
 
 Пишет fingering; читают assemble и оценщик.
@@ -388,7 +395,7 @@ ScorePosition: `measure_id:UUID`, `voice_id:UUID`, `beat:Beat` от начала
 | `instrument` | Instrument | Высоты и доступные позиции. |
 | `strategy`, `preset_version` | string | Политика поиска и удобства. |
 | `assignments` | `{score_note_id:UUID,string_number:int,fret:int,finger:int\|null,barre_id:UUID\|null}[]` | Finger/barre_id null в baseline. |
-| `unresolved` | `{score_note_ids:UUID[],reason:no_position\|holding_conflict\|budget_exhausted,candidate_count:int}[]` | Редактор; без подстановки произвольного лада. |
+| `unresolved` | `{score_note_ids:UUID[],reason:no_position\|holding_conflict\|budget_exhausted,candidate_count:int}[]` | Пометки нерешённых мест без подстановки произвольного лада; редактор — post-MVP. |
 | `cost` | `{span:number,position_shift:number,string_change:number,weighted_total:number}` | Сравнение при одной версии функции стоимости. |
 | `search` | `{candidate_count:int,explored_count:int,limit_reached:bool}` | Отличает бюджет от доказанной невозможности. |
 | `issues` | Issue[] | Диагностика поиска. |
@@ -397,7 +404,7 @@ ScorePosition: `measure_id:UUID`, `voice_id:UUID`, `beat:Beat` от начала
 
 ### 6.9. TabRevision, ValidationReport и маска оценки
 
-Пишет assemble; Go принимает; export, редактор, плеер и тренировка читают. Кандидат — JSON в artifacts, принятый снимок — tab_revisions.content у Go.
+Пишет assemble; Go принимает; export, редактор (post-MVP), плеер и тренировка читают. Кандидат — JSON в artifacts, принятый снимок — tab_revisions.content у Go.
 
 | Поле TabRevision | Тип | Использование |
 | --- | --- | --- |
@@ -420,7 +427,7 @@ EvaluationPermission: `target:EventRef`, `property:attack|pitch|hold|harmony|str
 
 ValidationReport.data: `revision_id:UUID`, `checks:{check_name:string,passed:bool,issue_ids:UUID[]}[]`, `issues:Issue[]`, `allowed_exports:string[]`, `structural_state:unchecked|valid|invalid`. Сборщик заранее выделяет ID обоих документов: отчёт хранит revision_id, а не Ref на ещё не записанный JSON. Так не возникает цикла хешей.
 
-Go хранит tab_id и связь с revision_id в таблице tab_revisions и в оболочке ответа API; поле tab_id не добавляется в неизменяемый музыкальный документ Python. Публикация не меняет JSON: состояние draft/published и указатель редакции хранятся Go отдельно.
+Tab.content в API содержит весь Document\<TabRevision> без преобразования в прежний плоский TabContent; Tab.revision_id совпадает с content.data.revision_id. Go хранит tab_id и связь с revision_id в целевой таблице tab_revisions и в оболочке ответа API; поле tab_id не добавляется в неизменяемый музыкальный документ Python. После подключения редактора публикация не меняет JSON: состояние draft/published и указатель редакции хранятся Go отдельно.
 
 ### 6.10. ExportBundle и DisplayMapping
 
@@ -455,8 +462,8 @@ MIDI и MusicXML — производные представления. Поте
     "score": {
       "artifact_id": "33333333-3333-4333-8333-333333333333",
       "document_id": "44444444-4444-4444-8444-444444444444",
-      "kind": "score",
-      "media_type": "application/json",
+      "artifact_type": "score",
+      "content_type": "application/json",
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "size_bytes": 4096,
       "contract_type": "audio.score_draft",
@@ -464,15 +471,15 @@ MIDI и MusicXML — производные представления. Поте
       "storage": {
         "backend": "local",
         "space": "artifacts",
-        "key": "runs/11111111-1111-4111-8111-111111111111/stages/quantize/55555555-5555-4555-8555-555555555555/33333333-3333-4333-8333-333333333333.json"
+        "object_key": "runs/11111111-1111-4111-8111-111111111111/stages/quantize/55555555-5555-4555-8555-555555555555/33333333-3333-4333-8333-333333333333.json"
       }
     }
   },
   "config_ref": {
     "artifact_id": "66666666-6666-4666-8666-666666666666",
     "document_id": "77777777-7777-4777-8777-777777777777",
-    "kind": "generation_config",
-    "media_type": "application/json",
+    "artifact_type": "generation_config",
+    "content_type": "application/json",
     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "size_bytes": 2048,
     "contract_type": "audio.generation_config",
@@ -480,7 +487,7 @@ MIDI и MusicXML — производные представления. Поте
     "storage": {
       "backend": "local",
       "space": "artifacts",
-      "key": "runs/11111111-1111-4111-8111-111111111111/config.json"
+      "object_key": "runs/11111111-1111-4111-8111-111111111111/config.json"
     }
   },
   "input_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -515,10 +522,12 @@ N1/S1 здесь — сокращённые подписи UUID, не допус
 | Python → Go | audio.events / analysis.progress | AnalysisEvent progress | Go inbox consumer. |
 | Python → Go | audio.events / analysis.completed | AnalysisEvent completed | Go inbox consumer. |
 | Python → Go | audio.events / analysis.failed | AnalysisEvent failed | Go inbox consumer. |
-| Go → Python | audio.commands / stage.decision | StageDecision | Runtime продолжает/прекращает зависимые стадии. |
-| Go → Python | audio.commands / generation.cancel | CancelCommand | Runtime проверяет актуальность и отмену. |
+| Go → Python | audio.commands / stage.decision | StageDecision | Python-обработчик передаёт решение менеджеру графа. |
+| Go → Python | audio.commands / generation.cancel | CancelCommand | Python-обработчик передаёт отмену менеджеру графа. |
 
-Go отправляет JSON этого протокола. Входной Python-обработчик вызывает Celery с правильным протоколом задач; Go не воспроизводит сериализацию Celery. Внутренние очереди Celery — preprocess/gpu_separation/gpu_transcription/cpu_rhythm/cpu_music по архитектуре.
+Go отправляет JSON этого протокола модулю управления обработкой и выполнения задач. Внутри модуля входной обработчик проверяет сообщение, менеджер графа определяет стадии по закреплённой конфигурации, а Celery передаёт задачи воркерам. Go не воспроизводит сериализацию Celery и не задаёт последовательность стадий; принятые состояния и результаты принадлежат Go.
+
+Очереди внешних команд отделены от внутренних очередей Celery — preprocess/gpu_separation/gpu_transcription/cpu_rhythm/cpu_music. Они могут использовать один RabbitMQ. Обработчик входит в общий Python-проект и может работать отдельным процессом из того же образа; CPU/GPU-воркеры выполняют вычисления. Локальный CLI вызывает тот же менеджер графа через локальный исполнитель.
 
 ### 8.2. Поля сообщений
 
@@ -550,11 +559,20 @@ Completed ссылается на итоговый manifest с outputs.tab_revis
 
 Python не пишет SQL, а Celery result backend не служит реестром принятого бизнес-результата. Дубликат события не создаёт вторую редакцию, старый attempt не регрессирует состояние Job. Файлы до принятия manifest — ещё не результат для зависимых стадий.
 
+### 8.4. Приём команд и восстановление
+
+1. Обработчик проверяет схему сообщения, поддерживаемую schema_version у StartCommand, идентификаторы и ссылки. По request_ref читает GenerationRequest и закреплённую конфигурацию. Перед запуском проверяется актуальность run и отсутствие отмены по реестру Go; вычислительный граф выбирается в Python.
+2. Повторная доставка сохраняет command_id и run_id. Она не создаёт новый AnalysisRun или новую попытку стадии. Менеджер сверяет состояние выполнения: принятые результаты переиспользуются, завершённый или отменённый запуск не начинается заново. Смена содержимого при тех же идентификаторах считается ошибкой протокола.
+3. StartCommand подтверждается RabbitMQ (ACK) после успешной постановки необходимых начальных задач Celery с подтверждением публикации брокером. Команды и задачи используют durable-очереди и persistent-сообщения. ACK не ждёт окончания распознавания.
+4. Сбой до публикации оставляет команду для повторной доставки. Сбой после публикации, но до ACK может повторно поставить ту же задачу. Одного task_id Celery недостаточно для дедупликации: runtime проверяет run/stage/attempt, а Go идемпотентно принимает результат актуальной попытки. Повторные вычисления при восстановлении допустимы; повторное принятие результата и независимое продолжение графа — нет.
+5. StageDecision применяется к указанной попытке; зависимые задачи запускаются только после accepted всех нужных результатов. CancelCommand запрещает новые стадии и принятие поздних результатов отменённого запуска. Дубликаты этих команд безопасны; после перезапуска решения и отмена восстанавливаются по сохранённому состоянию Go. ACK отправляется после обработки команды; тяжёлый воркер не занят ожиданием решения.
+6. Временная недоступность брокера, Go или хранилища обрабатывается ограниченными повторами с задержкой. Неверный формат или неподдерживаемая версия направляются в DLQ с диагностикой. Для корректно определённого запуска окончательная ошибка входа передаётся Go событием failed. Межъязыковые примеры и сбои на границе публикации/ACK проверяются при интеграции.
+
 ## 9. Редактор, публикация и плеер
 
 ### 9.1. Предлагаемые операции API
 
-Маршруты являются проектом интеграции, текущий openapi не меняется. User_id берётся из авторизации Go.
+Маршруты редактирования, истории ручных версий и публикации в этой таблице относятся к post-MVP.  Получение результата и PlaybackBundle необходимо уже в MVP. User_id берётся из авторизации Go.
 
 | Операция | Запрос | Ответ и запись |
 | --- | --- | --- |
@@ -607,29 +625,29 @@ PlaybackSegment: `segment_id:UUID`, `pass_index:int>=0`, `source_start_sec:Sec`,
 | --- | --- | --- | --- |
 | Захват | Устройство, настройки getUserMedia | CaptureBlock | PCM — локальный кольцевой буфер, без передачи серверу. |
 | Калибровка | CaptureBlock, тестовый выход, сведения маршрута | CalibrationProfile | IndexedDB; снимок параметров в сессии. |
-| Детекция атак | CaptureBlock | PerformanceObservation с attack | Worker → сопоставление; журнал в IndexedDB. |
-| Детекция высоты/гармонии | CaptureBlock, режим, ожидаемая область | PerformanceObservation с pitches/harmony | Worker → сопоставление; IndexedDB. |
+| Детекция атак | CaptureBlock | PerformanceObservation с attack | AudioWorklet или Worker → сопоставление; журнал в IndexedDB. |
+| Детекция высоты/гармонии | CaptureBlock, режим, ожидаемая область | PerformanceObservation с pitches/harmony | AudioWorklet или Worker → сопоставление; IndexedDB. |
 | Сопоставление | Наблюдения, принятая TabRevision, RhythmAnalysis, PlaybackSegment, CalibrationProfile | MatchResult | Память и журнал сессии. |
 | Скоринг | MatchResult, evaluation_mask, возможности детектора, правила режима | PropertyResult, TrainingReport | Память, IndexedDB, затем Go. |
 | Подсветка/буферизация | PropertyResult, DisplayMapping | UI и TrainingEventBatch | Неподтверждённое — IndexedDB, подтверждённое — Go. |
 
 ### 10.2. Точные структуры локальных данных
 
-CaptureBlock не JSON-файл: `stream_id:UUID`, `sample_start:int>=0`, `sample_rate_hz:int>0`, `samples:Float32Array`, `channel_count:int>0`, `discontinuity:bool`. Массив между аудиопотоком и Worker передаётся через MessagePort/SharedArrayBuffer; метаданные идут рядом.
+CaptureBlock не JSON-файл: `stream_id:UUID`, `sample_start:int>=0`, `sample_rate_hz:int>0`, `samples:Float32Array`, `channel_count:int>0`, `discontinuity:bool`. При вынесении анализа в Worker массив передаётся через MessagePort/SharedArrayBuffer; метаданные идут рядом. Распознавание допускается и в AudioWorklet при подтверждённой устойчивости аудиопотока.
 
 CalibrationProfile.data: `calibration_id:UUID`, `device_route_key:string`, `sample_rate_hz:int`, `method:loopback|acoustic|manual`, `offset_sec:number`, `uncertainty_sec:Sec`, `measured_at:UTC`, `usable:bool`, `issues:Issue[]`. Оценка времени исполнения = время наблюдения в общей шкале минус offset_sec. Смена маршрута требует проверки пригодности.
 
 PerformanceObservation: `observation_id:UUID`, `stream_id:UUID`, `sample_start:int`, `sample_end:int`, `detector_mode:string`, `attack:Property<bool>`, `voicing:Property<bool>`, `pitches:{midi:number,confidence:Confidence|null}[]`, `harmony:Property<string>`, `quality_issues:Issue[]`, `state:provisional|final`. Пустой pitches при неизвестном результате не означает доказанную тишину; причина указывается в quality_issues. Voicing различает подтверждённое отсутствие высотного звучания и неизвестность.
 
-MatchResult: `match_id:UUID`, `expected_occurrence_id:UUID|null`, `score_note_id:UUID|null`, `performance_observation_ids:UUID[]`, `relation:matched|missed|extra|uncertain`, `timing_deviation_sec:number|null`, `alignment_offset_sec:number|null`, `state:provisional|final`, `issues:Issue[]`. Extra не обязан иметь score_note_id. Систематическая ошибка ритма не стирается alignment_offset.
+MatchResult: `match_id:UUID`, `expected_occurrence_id:UUID|null`, `score_note_id:UUID|null`, `performance_observation_ids:UUID[]`, `relation:matched|missed|extra|uncertain`, `timing_deviation_sec:number|null`, `alignment_offset_sec:number|null`, `state:provisional|final`, `issues:Issue[]`. Extra не обязан иметь score_note_id. timing_deviation_sec — единое поле в секундах для сопоставления; миллисекунды вычисляются только для отображения. Систематическая ошибка ритма не стирается alignment_offset.
 
-PropertyResult: `result_id:UUID`, `expected_occurrence_id:UUID|null`, `match_id:UUID`, `property:string`, `state:correct|error|uncertain|excluded|not_supported`, `error_kind:string|null`, `measured_value:number|null`, `unit:string|null`, `reason_code:string`. Высота, время и удержание имеют независимые результаты. Пропущенная атака — error_kind=missed после окна ожидания, не при любом отсутствии pitch.
+PropertyResult: `result_id:UUID`, `expected_occurrence_id:UUID|null`, `match_id:UUID`, `property:string`, `state:correct|error|uncertain|excluded|not_supported`, `error_kind:string|null`, `measured_value:number|null`, `unit:string|null`, `reason_code:string`. Высота, время и удержание имеют независимые результаты. При измерении отклонения атаки measured_value берётся из MatchResult по match_id, unit=sec; это оценка того же измерения, а не второй независимый расчёт. Пропущенная атака — error_kind=missed после окна ожидания, не при любом отсутствии pitch.
 
 ### 10.3. TrainingSession и TrainingReport
 
 | Поле TrainingSession | Тип | Кто использует |
 | --- | --- | --- |
-| `session_id` | UUID | Генерирует клиент; Go проверяет принадлежность и дедупликацию. |
+| `session_id` | UUID | Генерирует клиент до передачи; Go проверяет владельца и повторы. В API везде session_id; training_sessions.id может хранить тот же UUID. |
 | `tab_id`, `revision_id` | UUID | Точный эталон, а не изменяемая текущая Tab. |
 | `range` | `{from_measure_id:UUID,from_beat:Beat,to_measure_id:UUID,to_beat:Beat}` | Полуоткрытая область упражнения, не обязательно вся песня. |
 | `mode` | backing\|free_tempo | Часы фонограммы или отслеживание позиции. |
@@ -644,19 +662,21 @@ PropertyResult: `result_id:UUID`, `expected_occurrence_id:UUID|null`, `match_id:
 
 ExpectedOccurrence: `expected_occurrence_id:UUID`, `score_note_id:UUID`, `pass_index:int`, `playback_segment_id:UUID|null`, `expected_source_sec:Sec`, `expected_session_sec:Sec|null`. Формируется при исполнении упражнения, сохраняется в событиях. Для свободного темпа expected_session_sec может быть null; ритмическая оценка определяется правилами режима. Повтор в loop получает новый occurrence_id.
 
-Clock_mapping использует монотонную кусочно-линейную интерполяцию между парами sample_index/context_sec. Разрыв захвата создаёт новую область отображения. После перевода в общие часы применяется calibration.offset_sec; время завершения Worker не служит временем сыгранной ноты. Timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки, положительное значение означает опоздание.
+Clock_mapping использует монотонную кусочно-линейную интерполяцию между парами sample_index/context_sec. Разрыв захвата создаёт новую область отображения. После перевода в общие часы применяется calibration.offset_sec; время завершения вычисления в AudioWorklet или Worker не служит временем сыгранной ноты. Timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки, положительное значение означает опоздание.
 
 TrainingReport.data: `report_id:UUID`, `session_id:UUID`, `revision_id:UUID`, `origin:client|rescore|retranscribe`, `parent_report_id:UUID|null`, `results:PropertyResult[]`, `aggregates:{property:string,candidate_count:int,correct:int,errors:int,uncertain:int,excluded:int,unsupported:int,denominator:int,accuracy:number|null,coverage:number|null}[]`, `formula_version:string`, `input_batch_ids:UUID[]`, `issues:Issue[]`.
 
-Go проверяет агрегаты по событиям и маске: denominator=correct+errors, accuracy=100*correct/denominator. Candidate_count — число случаев проверки свойства до исключений: сумма correct/errors/uncertain/excluded/unsupported. Для лишних атак учитываются и соответствующие extra-события по правилам формулы. Coverage=denominator/candidate_count в диапазоне [0,1]; так исключения не могут незаметно повысить покрытие. При denominator=0 accuracy=null, при candidate_count=0 coverage=null. Сравнение попыток учитывает режим, эталон, область и покрытие. Высота аккорда не проверяется по одной F0.
+Go проверяет агрегаты по событиям и маске: denominator=correct+errors, accuracy=100*correct/denominator. Candidate_count — число случаев проверки свойства до исключений: сумма correct/errors/uncertain/excluded/unsupported. Для лишних атак учитываются и соответствующие extra-события по правилам формулы. Coverage=denominator/candidate_count в диапазоне [0,1]; так исключения не могут незаметно повысить покрытие. При denominator=0 accuracy=null, при candidate_count=0 coverage=null. Сравнение попыток учитывает режим, эталон, область и покрытие. Высота аккорда не проверяется по одной F0. SegmentResults — производная разбивка отчёта: segment_index, полуоткрытый range как в сессии, aggregates того же типа. Отдельных статусов NoteResult и формулы correct/total_notes нет.
 
 ### 10.4. Передача и подтверждение
 
-| Предлагаемый маршрут | Запрос | Ответ / запись |
+| Маршрут (префикс /api/v1) | Запрос | Ответ / запись |
 | --- | --- | --- |
-| PUT /api/v1/training/sessions/{session_id} | Document&lt;TrainingSession&gt; | Идемпотентное создание; user_id определяет Go. |
+| PUT /api/v1/training/sessions/{session_id} | Document&lt;TrainingSession&gt; | Идемпотентная регистрация; user_id определяет Go, ID пути совпадает с data.session_id. |
 | POST /api/v1/training/sessions/{session_id}/batches | TrainingEventBatch | BatchReceipt; Go сохраняет пакет. |
-| POST /api/v1/training/sessions/{session_id}/finalize | final_sequence_number:int, report:Document&lt;TrainingReport&gt; | Принятый report_id или перечень недостающих номеров. |
+| POST /api/v1/training/sessions/{session_id}/finalize | session:Document&lt;TrainingSession&gt;, final_sequence_number:int, report:Document&lt;TrainingReport&gt; | Принятый report_id; при пропусках — 409 с missing_ranges. |
+
+Регистрация повторяется с тем же документом; другое содержимое при том же session_id — 409. До финализации браузер дополняет локальные журналы. Finalize передаёт окончательный снимок с finished_at: разрешено дополнить playback_segments, clock_mapping и время завершения, но идентификаторы, started_at, область, режим, калибровка, версии, capabilities и policy_ref должны совпадать с регистрацией. Go атомарно сохраняет финальный снимок и отчёт; после этого они неизменяемы.
 
 TrainingEventBatch: `batch_id:UUID`, `sequence_start:int>=1`, `sequence_end:int`, `events:TrainingEvent[]`. TrainingEvent: `event_id:UUID`, `sequence_number:int`, `type:observation|occurrence|match|property_result`, `payload` соответствующего типа выше, `supersedes_event_id:UUID|null`.
 
@@ -678,8 +698,8 @@ ReTranscribeRequest.data добавляет `recording_asset_ref:Ref`, `consent_
 
 | stage_name | Входы | Выходной документ и поля | Потребители / хранение |
 | --- | --- | --- | --- |
-| techniques | prepared, sources, notes, selection | TechniqueAnalysis: selection_revision:UUID, layer:Layer&lt;{technique_id:UUID,observation_refs:EventRef[],type:Property&lt;string&gt;,source_span:SourceSpan,contour_ref:Ref\|null}&gt;. | Quantize/редактор; JSON и контуры в artifacts. |
-| lyrics | prepared, sources; текст пользователя при наличии | LyricsAnalysis: language:Property&lt;string&gt;, text:string, words:{word_id:UUID,text:string,source_span:SourceSpan,confidence:Confidence\|null}[], issues:Issue[]. | Quantize/редактор/плеер; JSON в artifacts. |
+| techniques | prepared, sources, notes, selection | TechniqueAnalysis: selection_revision:UUID, layer:Layer&lt;{technique_id:UUID,observation_refs:EventRef[],type:Property&lt;string&gt;,source_span:SourceSpan,contour_ref:Ref\|null}&gt;. | Quantize/редактор (post-MVP); JSON и контуры в artifacts. |
+| lyrics | prepared, sources; текст пользователя при наличии | LyricsAnalysis: language:Property&lt;string&gt;, text:string, words:{word_id:UUID,text:string,source_span:SourceSpan,confidence:Confidence\|null}[], issues:Issue[]. | Quantize/редактор (post-MVP)/плеер; JSON в artifacts. |
 | arrange | rhythm, chords; выбранные ноты/мелодия и разрешение пользователя | ArrangementPlan: parent_score_ref:Ref\|null, instrument:Instrument, allowed_changes:string[], generated_notes:{note_id:UUID,quarter_position:Beat,duration_beats:Beat,pitch_midi:int}[], changes:{action:string,before_ids:UUID[],after_ids:UUID[],reason_code:string}[], issues:Issue[]. | Quantize, затем общие fingering/assemble/export; content_origin=arrangement. |
 
 Нотные позиции слов/техник появляются в ScoreDraft.annotation_positions. Смена ритма пересчитывает позиции, а исходные секунды сохраняются. Дополнительный слой не требует менять NoteObservation.
@@ -696,6 +716,6 @@ ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]
 
 Каждый contract_type получает JSON Schema и валидируемые примеры. Опубликованная схема неизменна. Новые поля получают новую ревизию, потребители объявляют поддержанные версии. Изменение единиц/смысла требует преобразования. Старая строгая схема не считается совместимой с новым полем только из-за его необязательности.
 
-До сквозного запуска нужны примеры: одиночная нота, созвучие, повтор, пауза, удержание через такт, затакт, переменный темп, capo/tuning, not_run, unknown, нерешённая аппликатура. До интеграции MVP — продолжение при смене гитары, конфликт редакций, loop, uncertain/excluded и повторная доставка пакета. Проверяются JSON, ссылки на существующие ID и файлы, арифметика высот, монотонность времени и сохранность экспорта.
+До сквозного запуска нужны примеры: одиночная нота, созвучие, повтор, пауза, удержание через такт, затакт, переменный темп, capo/tuning, not_run, unknown, нерешённая аппликатура. До интеграции MVP — продолжение при смене гитары, loop, uncertain/excluded и повторная доставка пакета. Конфликты ручных редакций проверяются при добавлении редактора после MVP. Проверяются JSON, ссылки на существующие ID и файлы, арифметика высот, монотонность времени и сохранность экспорта.
 
-Для backend существующие схемы не считаются автоматически совместимыми с этими документами. Интеграция потребует отдельной миграции редакций, маски оценки и результатов тренировки; соседние файлы этим соглашением не изменяются.
+Для backend существующие схемы не считаются автоматически совместимыми с этими документами. Интеграция потребует согласования снимков результата, маски оценки и результатов тренировки; миграция пользовательских правок и публикации ручных редакций относится к post-MVP. Соседние файлы этим соглашением не изменяются.

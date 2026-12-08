@@ -1114,11 +1114,13 @@ paths:
       operationId: getTab
       summary: Получить табулатуру с содержимым
       description: >
-        Возвращает Tab Content v1 и Tuning v1 — документ, который читает
-        интерактивный плеер и режим изучения.
+        Возвращает метаданные Tab и полный Document<TabRevision> в content.
+        Instrument находится внутри ревизии; снимок используется плеером и тренировкой.
 
-        Если `bpm = null`, режим тренировки недоступен (контракт v1 не
-        поддерживает карту темпа).
+        Поле `rhythm_ref` ссылается на неизменяемый RhythmAnalysis: выбранную
+        гипотезу, переменную time_map, размеры и область покрытия. Файл карты
+        получается по URL артефакта с тем же artifact_id. Без пригодной карты
+        временная оценка недоступна; одиночный BPM не используется.
       responses:
         '200':
           description: Табулатура.
@@ -1143,10 +1145,8 @@ paths:
       operationId: updateTab
       summary: Переименовать табулатуру
       description: >
-        Меняется только `title`. Ручное редактирование содержимого (`content`) в
-        MVP не подтверждено
-
-        и в контракт не входит.
+        Меняется только `title`. Редактор и ручное изменение содержимого (`content`)
+        относятся к post-MVP. Пометки неточности и предупреждения сохраняются в MVP.
       requestBody:
         required: true
         content:
@@ -1359,86 +1359,22 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
   /training/sessions:
-    post:
-      tags:
-        - Training
-      operationId: createTrainingSession
-      summary: Сохранить итоги тренировки
-      description: >
-        Принимает результаты, посчитанные на фронтенде (микрофон, onset/pitch,
-        DTW и скоринг выполняются в браузере).
-
-        Сырое аудио с микрофона на сервер **не отправляется**.
-
-
-        Go не доверяет клиенту: проверяет JSON Schema и семантику (существование
-        `note_id` в табулатуре,
-
-        ровно одна запись на каждую играбельную ноту, границы тактов сегментов,
-        арифметика счётчиков) и
-
-        **сам вычисляет** общую `accuracy` как `correct / total × 100` по всем
-        нотам (не как среднее по сегментам).
-
-        `user_id` берётся из токена, `id` сессии генерирует сервер.
-
-
-        В ответе возвращаются `previous_accuracy` и `accuracy_delta` — сравнение
-        с предыдущей попыткой
-
-        на той же табулатуре.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateTrainingSessionRequest'
-      responses:
-        '201':
-          description: Сессия сохранена.
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/RequestId'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TrainingSessionCreated'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
     get:
       tags:
-        - Training
+      - Training
       operationId: listTrainingSessions
       summary: История тренировок
-      description: >-
-        Сортировка — от новых к старым. Подробные результаты по нотам в списке
-        не возвращаются.
+      description: История сессий пользователя от новых к старым. Возвращает session_id и агрегаты по свойствам; неопределённые случаи и покрытие учитываются отдельно.
       parameters:
-        - name: tab_id
-          in: query
-          required: false
-          description: Показать только тренировки по этой табулатуре.
-          schema:
-            type: string
-            format: uuid
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      - name: tab_id
+        in: query
+        required: false
+        description: Показать только тренировки по этой табулатуре.
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: Страница сессий.
@@ -1459,15 +1395,13 @@ paths:
           $ref: '#/components/responses/InternalError'
   /training/sessions/{session_id}:
     parameters:
-      - $ref: '#/components/parameters/SessionId'
+    - $ref: '#/components/parameters/SessionId'
     get:
       tags:
-        - Training
+      - Training
       operationId: getTrainingSession
       summary: Подробные результаты одной тренировки
-      description: >-
-        Включает `note_results` и `segment_results` — по ним фронтенд рисует
-        разбор ошибок.
+      description: Возвращает Document<TrainingSession>, последний принятый Document<TrainingReport> и производные результаты по участкам. Ссылки на ноты сохраняют исходные UUID.
       responses:
         '200':
           description: Сессия с результатами.
@@ -1486,22 +1420,69 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+      - Training
+      operationId: putTrainingSession
+      summary: Идемпотентно зарегистрировать сессию тренировки
+      description: Принимает Document<TrainingSession>. session_id создаёт браузер; ID в пути и data.session_id совпадают. Go проверяет владельца Tab и ревизии, определяет user_id по токену. Повтор с тем же документом возвращает прежнюю сессию (200), с другим содержимым — 409. UUID не заменяет проверку доступа. Результаты поступают пакетами, отчёт — через finalize. Сырое аудио не отправляется.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainingSessionDocument'
+      responses:
+        '201':
+          description: Сессия сохранена.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingSessionSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Повторная регистрация того же документа.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingSessionSummary'
   /training/stats:
     get:
       tags:
-        - Training
+      - Training
       operationId: getTrainingStats
       summary: Статистика тренировок
-      description: >-
-        Агрегаты по всем тренировкам пользователя или по одной табулатуре, если
-        передан `tab_id`.
+      description: 'Статистика по сопоставимым группам: одна ревизия, область, режим, свойство, формула, политика и покрытие. Универсальная точность всех нот и сравнение только по tab_id не используются.'
       parameters:
-        - name: tab_id
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
+      - name: tab_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: Статистика.
@@ -1522,6 +1503,79 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /training/sessions/{session_id}/batches:
+    parameters:
+    - $ref: '#/components/parameters/SessionId'
+    post:
+      tags:
+      - Training
+      operationId: appendTrainingBatch
+      summary: Принять пакет событий тренировки
+      description: Номера событий едины для сессии; пакет не пуст. Повтор ID/номера с тем же содержимым безопасен, с другим — 409. Go проверяет ссылки occurrence/match/result и возвращает непрерывно принятый номер и пропуски. Изменение provisional-решения — новое событие с supersedes_event_id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainingEventBatch'
+      responses:
+        '200':
+          description: Данные приняты.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /training/sessions/{session_id}/finalize:
+    parameters:
+    - $ref: '#/components/parameters/SessionId'
+    post:
+      tags:
+      - Training
+      operationId: finalizeTrainingSession
+      summary: Принять итоговый отчёт
+      description: Принимает session — окончательный Document<TrainingSession> с finished_at. Идентификаторы, started_at, область, режим, калибровка, версии, capabilities и policy_ref совпадают с регистрацией; разрешено дополнить журналы playback_segments/clock_mapping и время завершения. Go требует завершённую сессию, непрерывную последовательность до final_sequence_number и проверяет session_id/revision_id, маску оценки, активные результаты после supersedes, счётчики и формулы. При пропусках — 409 с деталями missing_ranges; отчёт не принимается. Повтор той же финализации возвращает прежний report_id, несовместимый повтор — 409. Числовые client-агрегаты перепроверяются.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinalizeTrainingRequest'
+      responses:
+        '200':
+          description: Данные приняты.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalizeTrainingResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1695,7 +1749,7 @@ components:
         `JOB_NOT_COMPLETED` (Tab ещё не готова), `JOB_NOT_RETRYABLE` (повтор
         возможен только для `failed`),
 
-        `TRAINING_UNAVAILABLE` (у табулатуры `bpm = null`),
+        `TRAINING_UNAVAILABLE` (нет пригодной карты времени для выбранного участка),
         `IDEMPOTENCY_CONFLICT`
 
         (тот же `Idempotency-Key` с другими данными).
@@ -1861,7 +1915,7 @@ components:
       properties:
         field:
           type: string
-          description: Путь к полю (`password`, `note_results[3].status`).
+          description: Путь к полю (`password`, `report.data.results[3].state`).
         code:
           type: string
           description: Код нарушения (`required`, `too_short`, `invalid_format`, ...).
@@ -2380,7 +2434,7 @@ components:
     Artifact:
       type: object
       required:
-        - id
+        - artifact_id
         - artifact_type
         - content_type
         - size_bytes
@@ -2388,9 +2442,10 @@ components:
         - expires_at
         - created_at
       properties:
-        id:
+        artifact_id:
           type: string
           format: uuid
+          description: Тот же artifact_id, что в ArtifactRef; в БД соответствует job_artifacts.id.
         artifact_type:
           type: string
           maxLength: 50
@@ -2417,6 +2472,68 @@ components:
         created_at:
           type: string
           format: date-time
+    ArtifactRef:
+      title: Largo ArtifactRef v1
+      type: object
+      additionalProperties: false
+      required:
+      - artifact_id
+      - document_id
+      - artifact_type
+      - content_type
+      - sha256
+      - size_bytes
+      - contract_type
+      - schema_version
+      - storage
+      properties:
+        artifact_id:
+          type: string
+          format: uuid
+        document_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        artifact_type:
+          type: string
+          minLength: 1
+        content_type:
+          type: string
+          minLength: 1
+        sha256:
+          type: string
+          pattern: ^[0-9a-fA-F]{64}$
+        size_bytes:
+          type: integer
+          minimum: 0
+        contract_type:
+          type:
+          - string
+          - 'null'
+        schema_version:
+          type:
+          - string
+          - 'null'
+        storage:
+          type: object
+          additionalProperties: false
+          required:
+          - backend
+          - space
+          - object_key
+          properties:
+            backend:
+              enum:
+              - local
+              - minio
+            space:
+              enum:
+              - audio
+              - artifacts
+            object_key:
+              type: string
+              minLength: 1
     ArtifactList:
       type: object
       required:
@@ -2429,13 +2546,13 @@ components:
     TabSummary:
       type: object
       required:
-        - id
-        - job_id
-        - title
-        - bpm
-        - schema_version
-        - created_at
-        - updated_at
+      - id
+      - job_id
+      - title
+      - schema_version
+      - created_at
+      - updated_at
+      - revision_id
       description: Метаданные табулатуры без содержимого.
       properties:
         id:
@@ -2446,43 +2563,38 @@ components:
           format: uuid
         title:
           type:
-            - string
-            - 'null'
+          - string
+          - 'null'
           maxLength: 255
-        bpm:
-          type:
-            - number
-            - 'null'
-          exclusiveMinimum: 0
-          description: Темп. Если `null`, тренировка недоступна.
         schema_version:
-          type: integer
-          minimum: 1
-          description: Версия контракта `content`; совпадает с `content.schema_version`.
+          type: string
+          const: '1.0'
+          description: Версия Document<TabRevision>; совпадает с content.schema_version. Числовой номер набора backend-схем хранится отдельно в БД.
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+        revision_id:
+          type: string
+          format: uuid
     Tab:
-      description: Табулатура с содержимым (Tab Content v1) и строем (Tuning v1).
+      description: Метаданные Go и неизменяемый Document<TabRevision>. Instrument находится в content.data.instrument; отдельной копии tuning нет.
       allOf:
-        - $ref: '#/components/schemas/TabSummary'
-        - type: object
-          required:
-            - tuning
-            - content
-          properties:
-            tuning:
-              oneOf:
-                - $ref: '#/components/schemas/TabTuning'
-                - type: 'null'
-              description: >-
-                Обязателен для сгенерированных гитарных табулатур; без него нет
-                отображения на грифе и точной тренировки.
-            content:
-              $ref: '#/components/schemas/TabContent'
+      - $ref: '#/components/schemas/TabSummary'
+      - type: object
+        required:
+        - content
+        - rhythm_ref
+        properties:
+          content:
+            $ref: '#/components/schemas/TabRevisionDocument'
+          rhythm_ref:
+            $ref: '#/components/schemas/ArtifactRef'
+            description: Та же ссылка, что content.data.rhythm_ref; Go проверяет равенство. Карта читается через API артефактов.
+      type: object
+      unevaluatedProperties: false
     TabPage:
       type: object
       required:
@@ -2507,29 +2619,6 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-    TabContent:
-      type: object
-      additionalProperties: false
-      description: >
-        Tab Content v1. `beat` и `duration_beats` измеряются в четвертных долях
-        от начала такта.
-
-        Длина такта = `numerator × 4 / denominator`.
-      required:
-        - schema_version
-        - time_signature
-        - measures
-      properties:
-        schema_version:
-          type: integer
-          const: 1
-        time_signature:
-          $ref: '#/components/schemas/TimeSignature'
-        measures:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/Measure'
     TimeSignature:
       type: object
       additionalProperties: false
@@ -2548,205 +2637,6 @@ components:
             - 4
             - 8
             - 16
-    Measure:
-      type: object
-      additionalProperties: false
-      required:
-        - number
-        - notes
-        - chords
-        - strumming
-      properties:
-        number:
-          type: integer
-          minimum: 1
-          description: Порядковый номер такта; нумерация с 1, без пропусков.
-        notes:
-          type: array
-          items:
-            $ref: '#/components/schemas/TabNote'
-        chords:
-          type: array
-          items:
-            $ref: '#/components/schemas/TabChord'
-        strumming:
-          type: array
-          items:
-            $ref: '#/components/schemas/TabStrum'
-    TabNote:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - beat
-        - duration_beats
-        - string_number
-        - fret
-        - pitch_midi
-        - role
-        - confidence
-      properties:
-        id:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: >-
-            Стабильный идентификатор; на него ссылается `note_id` в результатах
-            тренировки.
-        beat:
-          type: number
-          minimum: 0
-        duration_beats:
-          type: number
-          exclusiveMinimum: 0
-        string_number:
-          type: integer
-          minimum: 1
-          maximum: 12
-          description: 'Нумерация с 1: первая струна — самая тонкая и высокая.'
-        fret:
-          type: integer
-          minimum: 0
-          maximum: 36
-        pitch_midi:
-          type: integer
-          minimum: 0
-          maximum: 127
-        role:
-          type: string
-          enum:
-            - melody
-            - chord
-            - bass
-            - ornament
-        confidence:
-          type: number
-          minimum: 0
-          maximum: 1
-        velocity:
-          type: integer
-          minimum: 1
-          maximum: 127
-        techniques:
-          type: array
-          uniqueItems: true
-          items:
-            type: string
-            enum:
-              - hammer_on
-              - pull_off
-              - bend
-              - slide
-              - dead_note
-    TabChord:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - beat
-        - duration_beats
-        - symbol
-        - confidence
-      properties:
-        id:
-          type: string
-          minLength: 1
-          maxLength: 64
-        beat:
-          type: number
-          minimum: 0
-        duration_beats:
-          type: number
-          exclusiveMinimum: 0
-        symbol:
-          type: string
-          minLength: 1
-          maxLength: 32
-          examples:
-            - Am7
-        confidence:
-          type: number
-          minimum: 0
-          maximum: 1
-    TabStrum:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - beat
-        - direction
-        - muted
-        - accented
-        - confidence
-      properties:
-        id:
-          type: string
-          minLength: 1
-          maxLength: 64
-        beat:
-          type: number
-          minimum: 0
-        direction:
-          type: string
-          enum:
-            - down
-            - up
-        muted:
-          type: boolean
-        accented:
-          type: boolean
-        confidence:
-          type: number
-          minimum: 0
-          maximum: 1
-    TabTuning:
-      type: object
-      additionalProperties: false
-      description: >
-        Tuning v1. Стандартный строй 6 струн (от 1-й к 6-й): E4/64, B3/59,
-        G3/55, D3/50, A2/45, E2/40.
-
-        Контракт допускает от 4 до 12 струн.
-      required:
-        - schema_version
-        - strings
-      properties:
-        schema_version:
-          type: integer
-          const: 1
-        strings:
-          type: array
-          minItems: 4
-          maxItems: 12
-          items:
-            $ref: '#/components/schemas/TuningString'
-        capo_fret:
-          type: integer
-          minimum: 0
-          maximum: 24
-          default: 0
-    TuningString:
-      type: object
-      additionalProperties: false
-      required:
-        - string_number
-        - open_note
-        - open_pitch_midi
-      properties:
-        string_number:
-          type: integer
-          minimum: 1
-          maximum: 12
-        open_note:
-          type: string
-          minLength: 1
-          maxLength: 4
-          description: Обозначение для отображения.
-        open_pitch_midi:
-          type: integer
-          minimum: 0
-          maximum: 127
-          description: Авторитетное значение высоты открытой струны для расчётов.
     Folder:
       type: object
       required:
@@ -2794,272 +2684,96 @@ components:
           description: >-
             Не пустое и не из одних пробелов; уникально у пользователя с учётом
             регистра.
-    CreateTrainingSessionRequest:
-      type: object
-      additionalProperties: false
-      description: >
-        Поля `user_id`, `id` и `accuracy` в запросе **не передаются**: первые
-        два определяет сервер,
-
-        `accuracy` вычисляется Go и клиентским значением не подменяется.
-      required:
-        - tab_id
-        - duration_sec
-        - schema_version
-        - note_results
-      properties:
-        tab_id:
-          type: string
-          format: uuid
-        duration_sec:
-          type: integer
-          minimum: 1
-        schema_version:
-          type: integer
-          enum:
-            - 1
-          description: >-
-            Версия контрактов `note_results` и `segment_results`.
-            Неподдерживаемая — `422 UNSUPPORTED_SCHEMA_VERSION`.
-        note_results:
-          $ref: '#/components/schemas/NoteResults'
-        segment_results:
-          oneOf:
-            - $ref: '#/components/schemas/SegmentResults'
-            - type: 'null'
-    NoteResults:
-      type: array
-      minItems: 1
-      description: >-
-        Ровно одна запись на каждую играбельную ноту табулатуры, включая
-        пропущенные.
-      items:
-        $ref: '#/components/schemas/NoteResult'
-    NoteResult:
-      type: object
-      additionalProperties: false
-      description: >
-        Для `missed` поля `played_*` и оба отклонения равны `null`; для
-        остальных статусов — числа.
-
-        Приоритет классификации: `missed` → `wrong_pitch` → `bad_timing` →
-        `correct`.
-
-        `time_deviation_ms = played_time_ms − expected_time_ms`;
-        `pitch_deviation_cents` — сыгранная минус ожидаемая.
-
-        Все времена отсчитываются от начала воспроизведения табулатуры.
-      required:
-        - note_id
-        - status
-        - expected_pitch_midi
-        - played_pitch_midi
-        - expected_time_ms
-        - played_time_ms
-        - time_deviation_ms
-        - pitch_deviation_cents
-      properties:
-        note_id:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: Ссылается на `TabNote.id`.
-        status:
-          type: string
-          enum:
-            - correct
-            - wrong_pitch
-            - missed
-            - bad_timing
-        expected_pitch_midi:
-          type: integer
-          minimum: 0
-          maximum: 127
-        played_pitch_midi:
-          type:
-            - integer
-            - 'null'
-          minimum: 0
-          maximum: 127
-        expected_time_ms:
-          type: number
-          minimum: 0
-        played_time_ms:
-          type:
-            - number
-            - 'null'
-          minimum: 0
-        time_deviation_ms:
-          type:
-            - number
-            - 'null'
-        pitch_deviation_cents:
-          type:
-            - number
-            - 'null'
-      allOf:
-        - if:
-            properties:
-              status:
-                const: missed
-            required:
-              - status
-          then:
-            properties:
-              played_pitch_midi:
-                type: 'null'
-              played_time_ms:
-                type: 'null'
-              time_deviation_ms:
-                type: 'null'
-              pitch_deviation_cents:
-                type: 'null'
-        - if:
-            properties:
-              status:
-                enum:
-                  - correct
-                  - wrong_pitch
-                  - bad_timing
-            required:
-              - status
-          then:
-            properties:
-              played_pitch_midi:
-                type: integer
-              played_time_ms:
-                type: number
-              time_deviation_ms:
-                type: number
-              pitch_deviation_cents:
-                type: number
     SegmentResults:
       type: array
-      description: >-
-        Непрерывные диапазоны тактов. Go перепроверяет счётчики и точность по
-        `note_results`.
       items:
         $ref: '#/components/schemas/SegmentResult'
+      description: Производное представление TrainingReport по полуоткрытым областям. Те же PropertyResult и формулы; самостоятельной классификации по нотам нет.
     SegmentResult:
       type: object
       additionalProperties: false
-      description: >
-        `total_notes = correct_count + wrong_pitch_count + missed_count +
-        bad_timing_count`;
-
-        `accuracy = correct_count / total_notes × 100`. Границы диапазона тактов
-        включаются.
       required:
-        - segment_index
-        - start_measure
-        - end_measure
-        - accuracy
-        - total_notes
-        - correct_count
-        - wrong_pitch_count
-        - missed_count
-        - bad_timing_count
+      - segment_index
+      - range
+      - aggregates
       properties:
         segment_index:
           type: integer
           minimum: 0
-        start_measure:
-          type: integer
-          minimum: 1
-        end_measure:
-          type: integer
-          minimum: 1
-        accuracy:
-          type: number
-          minimum: 0
-          maximum: 100
-        total_notes:
-          type: integer
-          minimum: 1
-        correct_count:
-          type: integer
-          minimum: 0
-        wrong_pitch_count:
-          type: integer
-          minimum: 0
-        missed_count:
-          type: integer
-          minimum: 0
-        bad_timing_count:
-          type: integer
-          minimum: 0
+        range:
+          $ref: '#/components/schemas/TrainingRange'
+        aggregates:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyAggregate'
     TrainingSessionSummary:
       type: object
       required:
-        - id
-        - tab_id
-        - accuracy
-        - duration_sec
-        - schema_version
-        - created_at
+      - session_id
+      - tab_id
+      - revision_id
+      - mode
+      - range
+      - started_at
+      - finished_at
+      - report_id
+      - aggregates
       properties:
-        id:
+        session_id:
           type: string
           format: uuid
         tab_id:
           type: string
           format: uuid
-        accuracy:
-          type: number
-          minimum: 0
-          maximum: 100
-          description: >-
-            Общая точность в процентах; вычислена сервером (`correct / total ×
-            100`, до 2 знаков).
-        duration_sec:
-          type: integer
-          minimum: 1
-        schema_version:
-          type: integer
-          minimum: 1
-        created_at:
+        revision_id:
+          type: string
+          format: uuid
+        mode:
+          enum:
+          - backing
+          - free_tempo
+        range:
+          $ref: '#/components/schemas/TrainingRange'
+        started_at:
           type: string
           format: date-time
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        report_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        aggregates:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyAggregate'
+      description: session_id создаёт браузер. До отчёта report_id=null, aggregates=[]. Универсальной accuracy для разных свойств нет.
     TrainingSessionCreated:
-      description: >-
-        Сохранённая сессия и сравнение с предыдущей попыткой на той же
-        табулатуре.
-      allOf:
-        - $ref: '#/components/schemas/TrainingSessionSummary'
-        - type: object
-          required:
-            - previous_accuracy
-            - accuracy_delta
-          properties:
-            previous_accuracy:
-              type:
-                - number
-                - 'null'
-              minimum: 0
-              maximum: 100
-              description: Точность предыдущей попытки. `null` для первой попытки.
-            accuracy_delta:
-              type:
-                - number
-                - 'null'
-              description: >-
-                `accuracy − previous_accuracy` в процентных пунктах. `null` для
-                первой попытки.
+      $ref: '#/components/schemas/TrainingSessionSummary'
     TrainingSession:
-      description: Сессия с подробными результатами.
+      description: Документ сессии, последний принятый отчёт и производная разбивка по участкам.
       allOf:
-        - $ref: '#/components/schemas/TrainingSessionSummary'
-        - type: object
-          required:
-            - note_results
-            - segment_results
-          properties:
-            note_results:
-              $ref: '#/components/schemas/NoteResults'
-            segment_results:
-              oneOf:
-                - $ref: '#/components/schemas/SegmentResults'
-                - type: 'null'
+      - $ref: '#/components/schemas/TrainingSessionSummary'
+      - type: object
+        required:
+        - session
+        - report
+        - segment_results
+        properties:
+          session:
+            $ref: '#/components/schemas/TrainingSessionDocument'
+          report:
+            anyOf:
+            - $ref: '#/components/schemas/TrainingReportDocument'
+            - type: 'null'
+          segment_results:
+            $ref: '#/components/schemas/SegmentResults'
+      type: object
+      unevaluatedProperties: false
     TrainingSessionPage:
       type: object
       required:
@@ -3076,43 +2790,1888 @@ components:
             - 'null'
     TrainingStats:
       type: object
+      additionalProperties: false
       required:
-        - sessions_count
-        - total_duration_sec
-        - best_accuracy
-        - average_accuracy
-        - last_accuracy
-        - last_session_at
-      description: >-
-        Если тренировок ещё нет, `sessions_count = 0`, а остальные поля, кроме
-        `total_duration_sec`, равны `null`.
+      - sessions_count
+      - total_duration_sec
+      - groups
       properties:
         sessions_count:
           type: integer
           minimum: 0
         total_duration_sec:
+          type: number
+          minimum: 0
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - revision_id
+            - range
+            - mode
+            - property
+            - formula_version
+            - policy_ref
+            - coverage
+            - sessions_count
+            - best_accuracy
+            - average_accuracy
+            - last_accuracy
+            - last_session_at
+            properties:
+              revision_id:
+                type: string
+                format: uuid
+              range:
+                $ref: '#/components/schemas/TrainingRange'
+              mode:
+                enum:
+                - backing
+                - free_tempo
+              property:
+                type: string
+              formula_version:
+                type: string
+              policy_ref:
+                $ref: '#/components/schemas/ArtifactRef'
+              coverage:
+                anyOf:
+                - type: number
+                  minimum: 0
+                  maximum: 1
+                - type: 'null'
+              sessions_count:
+                type: integer
+                minimum: 0
+              best_accuracy:
+                anyOf:
+                - type: number
+                - type: 'null'
+              average_accuracy:
+                anyOf:
+                - type: number
+                - type: 'null'
+              last_accuracy:
+                anyOf:
+                - type: number
+                - type: 'null'
+              last_session_at:
+                anyOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+      description: Статистика разделена по эталону, области, режиму, свойству, версии формулы, политике и сопоставимому покрытию. Нулевые знаменатели не превращаются в 0% и не входят в среднее. Продолжительность берётся из событий сессии; сырой звук не передаётся.
+    EventRef:
+      type: object
+      additionalProperties: false
+      required:
+      - document_id
+      - event_id
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+    Beat:
+      type: object
+      additionalProperties: false
+      required:
+      - num
+      - den
+      properties:
+        num:
+          type: integer
+        den:
+          type: integer
+          minimum: 1
+    PositiveBeat:
+      type: object
+      additionalProperties: false
+      required:
+      - num
+      - den
+      properties:
+        num:
+          type: integer
+          minimum: 1
+        den:
+          type: integer
+          minimum: 1
+    SourceSpan:
+      type: object
+      additionalProperties: false
+      required:
+      - start_sec
+      - end_sec
+      properties:
+        start_sec:
+          type: number
+        end_sec:
+          type: number
+    Confidence:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - kind
+      - calibration_ref
+      properties:
+        value:
+          type: number
+        kind:
+          enum:
+          - raw_activation
+          - uncalibrated_score
+          - probability
+        calibration_ref:
+          anyOf:
+          - $ref: '#/components/schemas/ArtifactRef'
+          - type: 'null'
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: probability
+        then:
+          properties:
+            value:
+              type: number
+              minimum: 0
+              maximum: 1
+            calibration_ref:
+              $ref: '#/components/schemas/ArtifactRef'
+    Issue:
+      type: object
+      additionalProperties: false
+      required:
+      - issue_id
+      - code
+      - severity
+      - message
+      - event_refs
+      - source_span
+      - blocks
+      properties:
+        issue_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        severity:
+          enum:
+          - info
+          - warning
+          - error
+        message:
+          type: string
+        event_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRef'
+        source_span:
+          anyOf:
+          - $ref: '#/components/schemas/SourceSpan'
+          - type: 'null'
+        blocks:
+          type: array
+          items:
+            type: string
+    StringProperty:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - value
+      - confidence
+      properties:
+        state:
+          enum:
+          - known
+          - unknown
+          - not_applicable
+        value:
+          anyOf:
+          - type: string
+          - type: 'null'
+        confidence:
+          anyOf:
+          - $ref: '#/components/schemas/Confidence'
+          - type: 'null'
+      allOf:
+      - if:
+          properties:
+            state:
+              const: known
+        then:
+          properties:
+            value:
+              type: string
+        else:
+          properties:
+            value:
+              type: 'null'
+    BoolProperty:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - value
+      - confidence
+      properties:
+        state:
+          enum:
+          - known
+          - unknown
+          - not_applicable
+        value:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        confidence:
+          anyOf:
+          - $ref: '#/components/schemas/Confidence'
+          - type: 'null'
+      allOf:
+      - if:
+          properties:
+            state:
+              const: known
+        then:
+          properties:
+            value:
+              type: boolean
+        else:
+          properties:
+            value:
+              type: 'null'
+    DirectionProperty:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - value
+      - confidence
+      properties:
+        state:
+          enum:
+          - known
+          - unknown
+          - not_applicable
+        value:
+          anyOf:
+          - enum:
+            - down
+            - up
+          - type: 'null'
+        confidence:
+          anyOf:
+          - $ref: '#/components/schemas/Confidence'
+          - type: 'null'
+      allOf:
+      - if:
+          properties:
+            state:
+              const: known
+        then:
+          properties:
+            value:
+              enum:
+              - down
+              - up
+        else:
+          properties:
+            value:
+              type: 'null'
+    Instrument:
+      type: object
+      additionalProperties: false
+      required:
+      - strings
+      - capo_fret
+      - max_fret
+      properties:
+        strings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - string_number
+            - open_pitch_midi
+            properties:
+              string_number:
+                type: integer
+                minimum: 1
+              open_pitch_midi:
+                type: integer
+                minimum: 0
+                maximum: 127
+          minItems: 1
+        capo_fret:
           type: integer
           minimum: 0
-        best_accuracy:
-          type:
-            - number
-            - 'null'
+        max_fret:
+          type: integer
           minimum: 0
-          maximum: 100
-        average_accuracy:
-          type:
-            - number
-            - 'null'
+      description: Струна 1 — самая тонкая. open_pitch_midi без каподастра; лад отсчитывается от него. Go проверяет уникальность струн, capo_fret <= max_fret и capo_fret + fret <= max_fret. open_note вычисляет интерфейс.
+    Provenance:
+      type: object
+      additionalProperties: false
+      required:
+      - producer
+      - implementation_version
+      - code_revision
+      - config_sha256
+      - input_refs
+      - model_bundle_ref
+      properties:
+        producer:
+          type: string
+        implementation_version:
+          type: string
+        code_revision:
+          type: string
+        config_sha256:
+          type: string
+          pattern: ^[0-9a-fA-F]{64}$
+        input_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactRef'
+        model_bundle_ref:
+          anyOf:
+          - $ref: '#/components/schemas/ArtifactRef'
+          - type: 'null'
+    ChordEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - chord_id
+      - source_span
+      - scope
+      - symbol
+      - inversion
+      - source_part_ids
+      - observation_refs
+      - issues
+      properties:
+        chord_id:
+          type: string
+          format: uuid
+        source_span:
+          $ref: '#/components/schemas/SourceSpan'
+        scope:
+          enum:
+          - guitar
+          - accompaniment
+        symbol:
+          $ref: '#/components/schemas/StringProperty'
+        inversion:
+          $ref: '#/components/schemas/StringProperty'
+        source_part_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        observation_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRef'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    StrumEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - strum_id
+      - source_sec
+      - source_part_ids
+      - observation_refs
+      - direction
+      - muted
+      - accented
+      - pattern
+      - issues
+      properties:
+        strum_id:
+          type: string
+          format: uuid
+        source_sec:
+          type: number
+        source_part_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        observation_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRef'
+        direction:
+          $ref: '#/components/schemas/DirectionProperty'
+        muted:
+          $ref: '#/components/schemas/BoolProperty'
+        accented:
+          $ref: '#/components/schemas/BoolProperty'
+        pattern:
+          $ref: '#/components/schemas/StringProperty'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    ChordLayer:
+      type: object
+      additionalProperties: false
+      required:
+      - availability
+      - coverage
+      - events
+      - issues
+      properties:
+        availability:
+          enum:
+          - available
+          - not_run
+          - unsupported
+          - failed
+        coverage:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSpan'
+        events:
+          anyOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/ChordEvent'
+          - type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+      allOf:
+      - if:
+          properties:
+            availability:
+              const: available
+        then:
+          properties:
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChordEvent'
+        else:
+          properties:
+            events:
+              type: 'null'
+    ChordAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+      - source_asset_id
+      - rhythm_revision
+      - selection_revision
+      - layer
+      properties:
+        source_asset_id:
+          type: string
+          format: uuid
+        rhythm_revision:
+          type: string
+          format: uuid
+        selection_revision:
+          type: string
+          format: uuid
+        layer:
+          $ref: '#/components/schemas/ChordLayer'
+    StrumLayer:
+      type: object
+      additionalProperties: false
+      required:
+      - availability
+      - coverage
+      - events
+      - issues
+      properties:
+        availability:
+          enum:
+          - available
+          - not_run
+          - unsupported
+          - failed
+        coverage:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSpan'
+        events:
+          anyOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/StrumEvent'
+          - type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+      allOf:
+      - if:
+          properties:
+            availability:
+              const: available
+        then:
+          properties:
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/StrumEvent'
+        else:
+          properties:
+            events:
+              type: 'null'
+    StrumAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+      - source_asset_id
+      - rhythm_revision
+      - selection_revision
+      - layer
+      properties:
+        source_asset_id:
+          type: string
+          format: uuid
+        rhythm_revision:
+          type: string
+          format: uuid
+        selection_revision:
+          type: string
+          format: uuid
+        layer:
+          $ref: '#/components/schemas/StrumLayer'
+    ScorePosition:
+      type: object
+      additionalProperties: false
+      required:
+      - measure_id
+      - voice_id
+      - beat
+      properties:
+        measure_id:
+          type: string
+          format: uuid
+        voice_id:
+          type: string
+          format: uuid
+        beat:
+          $ref: '#/components/schemas/Beat'
+    ScoreMeasure:
+      type: object
+      additionalProperties: false
+      required:
+      - measure_id
+      - number
+      - start_quarter
+      - duration_beats
+      - numerator
+      - denominator
+      - is_pickup
+      properties:
+        measure_id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          minimum: 1
+        start_quarter:
+          $ref: '#/components/schemas/Beat'
+        duration_beats:
+          $ref: '#/components/schemas/PositiveBeat'
+        numerator:
+          type: integer
+          minimum: 1
+        denominator:
+          type: integer
+          minimum: 1
+        is_pickup:
+          type: boolean
+    ScoreNote:
+      type: object
+      additionalProperties: false
+      required:
+      - score_note_id
+      - observation_refs
+      - generated_note_ref
+      - position
+      - duration_beats
+      - pitch_midi
+      - selected_span
+      - attack_kind
+      - tie_group_id
+      - tie_previous_id
+      - tie_next_id
+      - quantization_error
+      - edit_operation_ids
+      - issues
+      properties:
+        score_note_id:
+          type: string
+          format: uuid
+        observation_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventRef'
+        generated_note_ref:
+          anyOf:
+          - $ref: '#/components/schemas/EventRef'
+          - type: 'null'
+        position:
+          $ref: '#/components/schemas/ScorePosition'
+        duration_beats:
+          $ref: '#/components/schemas/PositiveBeat'
+        pitch_midi:
+          type: integer
           minimum: 0
-          maximum: 100
-        last_accuracy:
-          type:
-            - number
-            - 'null'
+          maximum: 127
+        selected_span:
+          anyOf:
+          - $ref: '#/components/schemas/SourceSpan'
+          - type: 'null'
+        attack_kind:
+          enum:
+          - attack
+          - continuation
+          - unknown
+        tie_group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        tie_previous_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        tie_next_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        quantization_error:
+          type: object
+          additionalProperties: false
+          required:
+          - onset_sec
+          - offset_sec
+          properties:
+            onset_sec:
+              anyOf:
+              - type: number
+              - type: 'null'
+            offset_sec:
+              anyOf:
+              - type: number
+              - type: 'null'
+        edit_operation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    ScoreDraft:
+      type: object
+      additionalProperties: false
+      required:
+      - score_revision
+      - rhythm_ref
+      - selection_ref
+      - note_set_ref
+      - chords_ref
+      - strums_ref
+      - techniques_ref
+      - lyrics_ref
+      - arrangement_ref
+      - measures
+      - voices
+      - notes
+      - rests
+      - chord_positions
+      - strum_positions
+      - annotation_positions
+      - issues
+      properties:
+        score_revision:
+          type: string
+          format: uuid
+        rhythm_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        selection_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        note_set_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        chords_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        strums_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        techniques_ref:
+          anyOf:
+          - $ref: '#/components/schemas/ArtifactRef'
+          - type: 'null'
+        lyrics_ref:
+          anyOf:
+          - $ref: '#/components/schemas/ArtifactRef'
+          - type: 'null'
+        arrangement_ref:
+          anyOf:
+          - $ref: '#/components/schemas/ArtifactRef'
+          - type: 'null'
+        measures:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoreMeasure'
+        voices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - voice_id
+            - label
+            properties:
+              voice_id:
+                type: string
+                format: uuid
+              label:
+                type: string
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoreNote'
+        rests:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - rest_id
+            - position
+            - duration_beats
+            properties:
+              rest_id:
+                type: string
+                format: uuid
+              position:
+                $ref: '#/components/schemas/ScorePosition'
+              duration_beats:
+                $ref: '#/components/schemas/PositiveBeat'
+        chord_positions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - chord
+            - position
+            - duration_beats
+            properties:
+              chord:
+                $ref: '#/components/schemas/EventRef'
+              position:
+                $ref: '#/components/schemas/ScorePosition'
+              duration_beats:
+                $ref: '#/components/schemas/PositiveBeat'
+        strum_positions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - strum
+            - position
+            properties:
+              strum:
+                $ref: '#/components/schemas/EventRef'
+              position:
+                $ref: '#/components/schemas/ScorePosition'
+        annotation_positions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - event
+            - position
+            - duration_beats
+            properties:
+              event:
+                $ref: '#/components/schemas/EventRef'
+              position:
+                $ref: '#/components/schemas/ScorePosition'
+              duration_beats:
+                anyOf:
+                - $ref: '#/components/schemas/PositiveBeat'
+                - type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    FingeringAssignment:
+      type: object
+      additionalProperties: false
+      required:
+      - score_note_id
+      - string_number
+      - fret
+      - finger
+      - barre_id
+      properties:
+        score_note_id:
+          type: string
+          format: uuid
+        string_number:
+          type: integer
+          minimum: 1
+        fret:
+          type: integer
           minimum: 0
-          maximum: 100
-        last_session_at:
-          type:
-            - string
-            - 'null'
+        finger:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        barre_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    UnresolvedFingering:
+      type: object
+      additionalProperties: false
+      required:
+      - score_note_ids
+      - reason
+      - candidate_count
+      properties:
+        score_note_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        reason:
+          enum:
+          - no_position
+          - holding_conflict
+          - budget_exhausted
+        candidate_count:
+          type: integer
+          minimum: 0
+    EvaluationPermission:
+      type: object
+      additionalProperties: false
+      required:
+      - target
+      - property
+      - allowed
+      - reason_code
+      - evidence_refs
+      properties:
+        target:
+          $ref: '#/components/schemas/EventRef'
+        property:
+          enum:
+          - attack
+          - pitch
+          - hold
+          - harmony
+          - strum_direction
+          - muting
+          - accent
+        allowed:
+          type: boolean
+        reason_code:
+          type: string
+        evidence_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactRef'
+    TabRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - revision_id
+      - parent_revision_id
+      - analysis_run_id
+      - score_ref
+      - fingering_ref
+      - rhythm_ref
+      - selection_ref
+      - instrument
+      - score_snapshot
+      - assignments
+      - unresolved
+      - annotation_snapshot
+      - edit_operation_ids
+      - content_origin
+      - evaluation_mask
+      - structural_state
+      - review_state
+      - validation_ref
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        parent_revision_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        analysis_run_id:
+          type: string
+          format: uuid
+        score_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        fingering_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        rhythm_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        selection_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        instrument:
+          $ref: '#/components/schemas/Instrument'
+        score_snapshot:
+          $ref: '#/components/schemas/ScoreDraft'
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FingeringAssignment'
+        unresolved:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnresolvedFingering'
+        annotation_snapshot:
+          type: object
+          additionalProperties: false
+          required:
+          - chords
+          - strums
+          properties:
+            chords:
+              $ref: '#/components/schemas/ChordLayer'
+            strums:
+              $ref: '#/components/schemas/StrumLayer'
+        edit_operation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        content_origin:
+          enum:
+          - transcription
+          - arrangement
+        evaluation_mask:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationPermission'
+        structural_state:
+          enum:
+          - unchecked
+          - valid
+          - invalid
+        review_state:
+          enum:
+          - content_unverified
+          - needs_review
+          - reviewed
+        validation_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+    CalibrationProfile:
+      type: object
+      additionalProperties: false
+      required:
+      - calibration_id
+      - device_route_key
+      - sample_rate_hz
+      - method
+      - offset_sec
+      - uncertainty_sec
+      - measured_at
+      - usable
+      - issues
+      properties:
+        calibration_id:
+          type: string
+          format: uuid
+        device_route_key:
+          type: string
+        sample_rate_hz:
+          type: integer
+          minimum: 1
+        method:
+          enum:
+          - loopback
+          - acoustic
+          - manual
+        offset_sec:
+          type: number
+        uncertainty_sec:
+          type: number
+          minimum: 0
+        measured_at:
+          type: string
           format: date-time
+        usable:
+          type: boolean
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    PlaybackSegment:
+      type: object
+      additionalProperties: false
+      required:
+      - segment_id
+      - pass_index
+      - source_start_sec
+      - source_end_sec
+      - context_start_sec
+      - speed
+      - processing_delay_sec
+      properties:
+        segment_id:
+          type: string
+          format: uuid
+        pass_index:
+          type: integer
+          minimum: 0
+        source_start_sec:
+          type: number
+        source_end_sec:
+          anyOf:
+          - type: number
+          - type: 'null'
+        context_start_sec:
+          type: number
+        speed:
+          type: number
+          exclusiveMinimum: 0
+        processing_delay_sec:
+          type: number
+          minimum: 0
+    ClockMapping:
+      type: object
+      additionalProperties: false
+      required:
+      - stream_id
+      - sample_rate_hz
+      - points
+      - uncertainty_sec
+      properties:
+        stream_id:
+          type: string
+          format: uuid
+        sample_rate_hz:
+          type: integer
+          minimum: 1
+        points:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - sample_index
+            - context_sec
+            properties:
+              sample_index:
+                type: integer
+                minimum: 0
+              context_sec:
+                type: number
+        uncertainty_sec:
+          type: number
+          minimum: 0
+    TrainingRange:
+      type: object
+      additionalProperties: false
+      required:
+      - from_measure_id
+      - from_beat
+      - to_measure_id
+      - to_beat
+      properties:
+        from_measure_id:
+          type: string
+          format: uuid
+        from_beat:
+          $ref: '#/components/schemas/Beat'
+        to_measure_id:
+          type: string
+          format: uuid
+        to_beat:
+          $ref: '#/components/schemas/Beat'
+    TrainingSessionData:
+      type: object
+      additionalProperties: false
+      required:
+      - session_id
+      - tab_id
+      - revision_id
+      - range
+      - mode
+      - detector_version
+      - matcher_version
+      - scorer_version
+      - calibration
+      - playback_segments
+      - clock_mapping
+      - capabilities
+      - policy_ref
+      - started_at
+      - finished_at
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        tab_id:
+          type: string
+          format: uuid
+        revision_id:
+          type: string
+          format: uuid
+        range:
+          $ref: '#/components/schemas/TrainingRange'
+        mode:
+          enum:
+          - backing
+          - free_tempo
+        detector_version:
+          type: string
+        matcher_version:
+          type: string
+        scorer_version:
+          type: string
+        calibration:
+          $ref: '#/components/schemas/CalibrationProfile'
+        playback_segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlaybackSegment'
+        clock_mapping:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClockMapping'
+        capabilities:
+          type: array
+          items:
+            type: string
+        policy_ref:
+          $ref: '#/components/schemas/ArtifactRef'
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    ExpectedOccurrence:
+      type: object
+      additionalProperties: false
+      required:
+      - expected_occurrence_id
+      - score_note_id
+      - pass_index
+      - playback_segment_id
+      - expected_source_sec
+      - expected_session_sec
+      properties:
+        expected_occurrence_id:
+          type: string
+          format: uuid
+        score_note_id:
+          type: string
+          format: uuid
+        pass_index:
+          type: integer
+          minimum: 0
+        playback_segment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        expected_source_sec:
+          type: number
+        expected_session_sec:
+          anyOf:
+          - type: number
+          - type: 'null'
+    PerformanceObservation:
+      type: object
+      additionalProperties: false
+      required:
+      - observation_id
+      - stream_id
+      - sample_start
+      - sample_end
+      - detector_mode
+      - attack
+      - voicing
+      - pitches
+      - harmony
+      - quality_issues
+      - state
+      properties:
+        observation_id:
+          type: string
+          format: uuid
+        stream_id:
+          type: string
+          format: uuid
+        sample_start:
+          type: integer
+          minimum: 0
+        sample_end:
+          type: integer
+          minimum: 0
+        detector_mode:
+          type: string
+        attack:
+          $ref: '#/components/schemas/BoolProperty'
+        voicing:
+          $ref: '#/components/schemas/BoolProperty'
+        pitches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - midi
+            - confidence
+            properties:
+              midi:
+                type: number
+              confidence:
+                anyOf:
+                - $ref: '#/components/schemas/Confidence'
+                - type: 'null'
+        harmony:
+          $ref: '#/components/schemas/StringProperty'
+        quality_issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+        state:
+          enum:
+          - provisional
+          - final
+    MatchResult:
+      type: object
+      additionalProperties: false
+      required:
+      - match_id
+      - expected_occurrence_id
+      - score_note_id
+      - performance_observation_ids
+      - relation
+      - timing_deviation_sec
+      - alignment_offset_sec
+      - state
+      - issues
+      properties:
+        match_id:
+          type: string
+          format: uuid
+        expected_occurrence_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        score_note_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        performance_observation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        relation:
+          enum:
+          - matched
+          - missed
+          - extra
+          - uncertain
+        timing_deviation_sec:
+          anyOf:
+          - type: number
+          - type: 'null'
+        alignment_offset_sec:
+          anyOf:
+          - type: number
+          - type: 'null'
+        state:
+          enum:
+          - provisional
+          - final
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+      description: timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки; положительное значение — опоздание. Общая шкала учитывает clock_mapping, calibration и playback_segments; время готовности распознавания не используется.
+      allOf:
+      - if:
+          properties:
+            relation:
+              enum:
+              - matched
+              - missed
+        then:
+          properties:
+            expected_occurrence_id:
+              type: string
+              format: uuid
+            score_note_id:
+              type: string
+              format: uuid
+    PropertyResult:
+      type: object
+      additionalProperties: false
+      required:
+      - result_id
+      - expected_occurrence_id
+      - match_id
+      - property
+      - state
+      - error_kind
+      - measured_value
+      - unit
+      - reason_code
+      properties:
+        result_id:
+          type: string
+          format: uuid
+        expected_occurrence_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        match_id:
+          type: string
+          format: uuid
+        property:
+          type: string
+        state:
+          enum:
+          - correct
+          - error
+          - uncertain
+          - excluded
+          - not_supported
+        error_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+        measured_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+        reason_code:
+          type: string
+      description: Независимая оценка одного свойства. Для измерения отклонения атаки measured_value задано в секундах, unit=sec; источник — MatchResult по match_id. Ошибки высоты и времени не вытесняют друг друга.
+      allOf:
+      - if:
+          properties:
+            property:
+              const: attack
+            measured_value:
+              type: number
+          required:
+          - property
+          - measured_value
+        then:
+          properties:
+            unit:
+              const: sec
+    PropertyAggregate:
+      type: object
+      additionalProperties: false
+      required:
+      - property
+      - candidate_count
+      - correct
+      - errors
+      - uncertain
+      - excluded
+      - unsupported
+      - denominator
+      - accuracy
+      - coverage
+      properties:
+        property:
+          type: string
+        candidate_count:
+          type: integer
+          minimum: 0
+        correct:
+          type: integer
+          minimum: 0
+        errors:
+          type: integer
+          minimum: 0
+        uncertain:
+          type: integer
+          minimum: 0
+        excluded:
+          type: integer
+          minimum: 0
+        unsupported:
+          type: integer
+          minimum: 0
+        denominator:
+          type: integer
+          minimum: 0
+        accuracy:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        coverage:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+      allOf:
+      - if:
+          properties:
+            denominator:
+              const: 0
+        then:
+          properties:
+            accuracy:
+              type: 'null'
+        else:
+          properties:
+            accuracy:
+              type: number
+              minimum: 0
+              maximum: 100
+      - if:
+          properties:
+            candidate_count:
+              const: 0
+        then:
+          properties:
+            coverage:
+              type: 'null'
+        else:
+          properties:
+            coverage:
+              type: number
+              minimum: 0
+              maximum: 1
+    TrainingReport:
+      type: object
+      additionalProperties: false
+      required:
+      - report_id
+      - session_id
+      - revision_id
+      - origin
+      - parent_report_id
+      - results
+      - aggregates
+      - formula_version
+      - input_batch_ids
+      - issues
+      properties:
+        report_id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        revision_id:
+          type: string
+          format: uuid
+        origin:
+          enum:
+          - client
+          - rescore
+          - retranscribe
+        parent_report_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyResult'
+        aggregates:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyAggregate'
+        formula_version:
+          type: string
+        input_batch_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    TabRevisionDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_type
+      - schema_version
+      - document_id
+      - created_at
+      - run_id
+      - provenance
+      - data
+      properties:
+        contract_type:
+          const: TabRevision
+        schema_version:
+          const: '1.0'
+        document_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        run_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        data:
+          $ref: '#/components/schemas/TabRevision'
+    ChordAnalysisDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_type
+      - schema_version
+      - document_id
+      - created_at
+      - run_id
+      - provenance
+      - data
+      properties:
+        contract_type:
+          const: ChordAnalysis
+        schema_version:
+          const: '1.0'
+        document_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        run_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        data:
+          $ref: '#/components/schemas/ChordAnalysis'
+    StrumAnalysisDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_type
+      - schema_version
+      - document_id
+      - created_at
+      - run_id
+      - provenance
+      - data
+      properties:
+        contract_type:
+          const: StrumAnalysis
+        schema_version:
+          const: '1.0'
+        document_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        run_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        data:
+          $ref: '#/components/schemas/StrumAnalysis'
+    TrainingSessionDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_type
+      - schema_version
+      - document_id
+      - created_at
+      - run_id
+      - provenance
+      - data
+      properties:
+        contract_type:
+          const: TrainingSession
+        schema_version:
+          const: '1.0'
+        document_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        run_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        data:
+          $ref: '#/components/schemas/TrainingSessionData'
+    TrainingReportDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_type
+      - schema_version
+      - document_id
+      - created_at
+      - run_id
+      - provenance
+      - data
+      properties:
+        contract_type:
+          const: TrainingReport
+        schema_version:
+          const: '1.0'
+        document_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        run_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        data:
+          $ref: '#/components/schemas/TrainingReport'
+    TrainingEvent:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - event_id
+        - sequence_number
+        - type
+        - payload
+        - supersedes_event_id
+        properties:
+          event_id:
+            type: string
+            format: uuid
+          sequence_number:
+            type: integer
+            minimum: 1
+          type:
+            const: observation
+          payload:
+            $ref: '#/components/schemas/PerformanceObservation'
+          supersedes_event_id:
+            anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+      - type: object
+        additionalProperties: false
+        required:
+        - event_id
+        - sequence_number
+        - type
+        - payload
+        - supersedes_event_id
+        properties:
+          event_id:
+            type: string
+            format: uuid
+          sequence_number:
+            type: integer
+            minimum: 1
+          type:
+            const: occurrence
+          payload:
+            $ref: '#/components/schemas/ExpectedOccurrence'
+          supersedes_event_id:
+            anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+      - type: object
+        additionalProperties: false
+        required:
+        - event_id
+        - sequence_number
+        - type
+        - payload
+        - supersedes_event_id
+        properties:
+          event_id:
+            type: string
+            format: uuid
+          sequence_number:
+            type: integer
+            minimum: 1
+          type:
+            const: match
+          payload:
+            $ref: '#/components/schemas/MatchResult'
+          supersedes_event_id:
+            anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+      - type: object
+        additionalProperties: false
+        required:
+        - event_id
+        - sequence_number
+        - type
+        - payload
+        - supersedes_event_id
+        properties:
+          event_id:
+            type: string
+            format: uuid
+          sequence_number:
+            type: integer
+            minimum: 1
+          type:
+            const: property_result
+          payload:
+            $ref: '#/components/schemas/PropertyResult'
+          supersedes_event_id:
+            anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+    TrainingEventBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - batch_id
+      - sequence_start
+      - sequence_end
+      - events
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        sequence_start:
+          type: integer
+          minimum: 1
+        sequence_end:
+          type: integer
+          minimum: 1
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingEvent'
+          minItems: 1
+    BatchReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - batch_id
+      - accepted_through
+      - missing_ranges
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        accepted_through:
+          type: integer
+          minimum: 0
+        missing_ranges:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - from
+            - to
+            properties:
+              from:
+                type: integer
+                minimum: 1
+              to:
+                type: integer
+                minimum: 1
+    FinalizeTrainingRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - session
+      - final_sequence_number
+      - report
+      properties:
+        session:
+          allOf:
+          - $ref: '#/components/schemas/TrainingSessionDocument'
+          - properties:
+              data:
+                properties:
+                  finished_at:
+                    type: string
+                    format: date-time
+        final_sequence_number:
+          type: integer
+          minimum: 0
+        report:
+          $ref: '#/components/schemas/TrainingReportDocument'
+    FinalizeTrainingResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - report_id
+      - session_id
+      properties:
+        report_id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
