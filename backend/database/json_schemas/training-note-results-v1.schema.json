@@ -7,7 +7,7 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
-      "score_note_id",
+      "note_id",
       "status",
       "expected_pitch_midi",
       "played_pitch_midi",
@@ -17,7 +17,7 @@
       "pitch_deviation_cents"
     ],
     "properties": {
-      "score_note_id": {
+      "note_id": {
         "type": "string",
         "minLength": 1,
         "maxLength": 64

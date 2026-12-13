@@ -59,7 +59,7 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "score_note_id",
+                "id",
                 "beat",
                 "duration_beats",
                 "string_number",
@@ -69,7 +69,7 @@
                 "confidence"
               ],
               "properties": {
-                "score_note_id": {
+                "id": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
