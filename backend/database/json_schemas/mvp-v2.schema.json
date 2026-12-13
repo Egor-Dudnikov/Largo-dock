@@ -23,6 +23,72 @@
     },
     {
       "$ref": "#/$defs/SegmentResults"
+    },
+    {
+      "$ref": "#/$defs/GuitarPartSelectionDocument"
+    },
+    {
+      "$ref": "#/$defs/StartCommand"
+    },
+    {
+      "$ref": "#/$defs/RunSnapshot"
+    },
+    {
+      "$ref": "#/$defs/StageResultDocument"
+    },
+    {
+      "$ref": "#/$defs/DisplayMappingDocument"
+    },
+    {
+      "$ref": "#/$defs/StageManifestDocument"
+    },
+    {
+      "$ref": "#/$defs/AttemptSnapshot"
+    },
+    {
+      "$ref": "#/$defs/GenerationConfigDocument"
+    },
+    {
+      "$ref": "#/$defs/AudioAssetDocument"
+    },
+    {
+      "$ref": "#/$defs/StageDecision"
+    },
+    {
+      "$ref": "#/$defs/SourceAnalysisDocument"
+    },
+    {
+      "$ref": "#/$defs/AttemptRegistration"
+    },
+    {
+      "$ref": "#/$defs/RhythmAnalysisDocument"
+    },
+    {
+      "$ref": "#/$defs/ExportBundleDocument"
+    },
+    {
+      "$ref": "#/$defs/PlaybackBundle"
+    },
+    {
+      "$ref": "#/$defs/ValidationReportDocument"
+    },
+    {
+      "$ref": "#/$defs/GenerationRequestDocument"
+    },
+    {
+      "$ref": "#/$defs/AnalysisEvent"
+    },
+    {
+      "$ref": "#/$defs/NoteObservationSetDocument"
+    },
+    {
+      "$ref": "#/$defs/NoteChangeSetDocument"
+    },
+    {
+      "$ref": "#/$defs/ScoreDraftDocument"
+    },
+    {
+      "$ref": "#/$defs/RunManifestDocument"
     }
   ],
   "$defs": {
@@ -2881,6 +2947,2854 @@
         },
         "report": {
           "$ref": "#/$defs/TrainingReportDocument"
+        }
+      }
+    },
+    "TimeTransform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "points",
+        "valid_local_span"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "identity",
+            "piecewise_linear"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "local_sec",
+              "source_sec"
+            ],
+            "properties": {
+              "local_sec": {
+                "type": "number"
+              },
+              "source_sec": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "valid_local_span": {
+          "$ref": "#/$defs/SourceSpan"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "identity"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "points": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "points": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AudioAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "file_ref",
+        "format",
+        "sample_rate_hz",
+        "sample_count",
+        "channels",
+        "source_asset_id",
+        "time_transform",
+        "gain_multiplier"
+      ],
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "file_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "format": {
+          "type": "string"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "time_transform": {
+          "$ref": "#/$defs/TimeTransform"
+        },
+        "gain_multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "AudioAssetDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "AudioAsset"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/AudioAsset"
+        }
+      }
+    },
+    "StageConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage_name",
+        "implementation",
+        "implementation_version",
+        "model_bundle_ref",
+        "parameters_contract",
+        "parameters"
+      ],
+      "properties": {
+        "stage_name": {
+          "type": "string"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "implementation_version": {
+          "type": "string"
+        },
+        "model_bundle_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parameters_contract": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "Закрытая схема выбранного адаптера из parameters_contract; дополнительно проверяется Python до регистрации стадий."
+        }
+      }
+    },
+    "GenerationConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pipeline_profile",
+        "graph_version",
+        "input_mode",
+        "instrument",
+        "stage_configs",
+        "required_outputs",
+        "limits"
+      ],
+      "properties": {
+        "pipeline_profile": {
+          "enum": [
+            "baseline_solo",
+            "mvp_solo",
+            "mvp_mix"
+          ]
+        },
+        "graph_version": {
+          "type": "string"
+        },
+        "input_mode": {
+          "enum": [
+            "solo",
+            "mix"
+          ]
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "stage_configs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StageConfig"
+          }
+        },
+        "required_outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_duration_sec",
+            "max_file_bytes",
+            "stage_timeout_sec"
+          ],
+          "properties": {
+            "max_duration_sec": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max_file_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stage_timeout_sec": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "pipeline_profile": {
+                "const": "mvp_mix"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input_mode": {
+                "const": "mix"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "input_mode": {
+                "const": "solo"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "GenerationConfigDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "GenerationConfig"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/GenerationConfig"
+        }
+      }
+    },
+    "GenerationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "job_id",
+        "input_asset_ref",
+        "config_ref",
+        "base_revision_ref",
+        "edits_ref"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_asset_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "config_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "base_revision_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edits_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "GenerationRequestDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "GenerationRequest"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/GenerationRequest"
+        }
+      }
+    },
+    "SourcePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_part_id",
+        "instrument",
+        "stem_ids",
+        "activity",
+        "identity_confidence"
+      ],
+      "properties": {
+        "source_part_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "instrument": {
+          "$ref": "#/$defs/StringProperty"
+        },
+        "stem_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "activity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "span",
+              "state",
+              "confidence"
+            ],
+            "properties": {
+              "span": {
+                "$ref": "#/$defs/SourceSpan"
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "inactive",
+                  "unknown"
+                ]
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Confidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "identity_confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "SourceAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_asset_id",
+        "method",
+        "stems",
+        "parts",
+        "issues"
+      ],
+      "properties": {
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "method": {
+          "enum": [
+            "declared_single_source",
+            "separated",
+            "direct_transcription"
+          ]
+        },
+        "stems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stem_id",
+              "instrument_class",
+              "audio_asset_ref"
+            ],
+            "properties": {
+              "stem_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "instrument_class": {
+                "type": "string"
+              },
+              "audio_asset_ref": {
+                "$ref": "#/$defs/ArtifactRef"
+              }
+            }
+          }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcePart"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "SourceAnalysisDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "SourceAnalysis"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/SourceAnalysis"
+        }
+      }
+    },
+    "SelectedObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation",
+        "source_part_id",
+        "selected_span",
+        "attack_included",
+        "review_required",
+        "excluded_properties"
+      ],
+      "properties": {
+        "observation": {
+          "$ref": "#/$defs/EventRef"
+        },
+        "source_part_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selected_span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "attack_included": {
+          "type": "boolean"
+        },
+        "review_required": {
+          "type": "boolean"
+        },
+        "excluded_properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "GuitarPartSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selection_revision",
+        "source_analysis_ref",
+        "note_set_ref",
+        "primary_part_id",
+        "method",
+        "policy_version",
+        "primary_candidates",
+        "primary_ambiguous",
+        "selected_intervals",
+        "included",
+        "excluded",
+        "switches",
+        "issues"
+      ],
+      "properties": {
+        "selection_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_analysis_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "note_set_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "primary_part_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "method": {
+          "enum": [
+            "single_source",
+            "auto_activity"
+          ]
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "primary_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_part_id",
+              "active_duration_sec",
+              "unknown_duration_sec"
+            ],
+            "properties": {
+              "source_part_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "active_duration_sec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "unknown_duration_sec": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "primary_ambiguous": {
+          "type": "boolean"
+        },
+        "selected_intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "span",
+              "source_part_id",
+              "review_required"
+            ],
+            "properties": {
+              "span": {
+                "$ref": "#/$defs/SourceSpan"
+              },
+              "source_part_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "review_required": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "included": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SelectedObservation"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "observation",
+              "reason_code"
+            ],
+            "properties": {
+              "observation": {
+                "$ref": "#/$defs/EventRef"
+              },
+              "reason_code": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "switches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_sec",
+              "from_part_id",
+              "to_part_id",
+              "review_required"
+            ],
+            "properties": {
+              "source_sec": {
+                "type": "number"
+              },
+              "from_part_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "to_part_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "review_required": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "GuitarPartSelectionDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "GuitarPartSelection"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/GuitarPartSelection"
+        }
+      }
+    },
+    "RhythmHypothesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "beats",
+        "downbeat_ids",
+        "meter_segments",
+        "time_map",
+        "tempo_segments",
+        "coverage",
+        "issues"
+      ],
+      "properties": {
+        "hypothesis_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "beat_id",
+              "source_sec",
+              "quarter_position",
+              "confidence"
+            ],
+            "properties": {
+              "beat_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "source_sec": {
+                "type": "number"
+              },
+              "quarter_position": {
+                "$ref": "#/$defs/Beat"
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Confidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "downbeat_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "meter_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_quarter",
+              "end_quarter",
+              "numerator",
+              "denominator",
+              "origin"
+            ],
+            "properties": {
+              "start_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "end_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "numerator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "origin": {
+                "enum": [
+                  "assumed",
+                  "detected",
+                  "manual",
+                  "reference"
+                ]
+              }
+            }
+          }
+        },
+        "time_map": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "interpolation",
+            "points",
+            "extrapolated_spans"
+          ],
+          "properties": {
+            "interpolation": {
+              "const": "piecewise_linear"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_sec",
+                  "quarter_position"
+                ],
+                "properties": {
+                  "source_sec": {
+                    "type": "number"
+                  },
+                  "quarter_position": {
+                    "$ref": "#/$defs/Beat"
+                  }
+                }
+              },
+              "minItems": 2
+            },
+            "extrapolated_spans": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceSpan"
+              }
+            }
+          }
+        },
+        "tempo_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_quarter",
+              "end_quarter",
+              "quarter_bpm"
+            ],
+            "properties": {
+              "start_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "end_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "quarter_bpm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "RhythmAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rhythm_revision",
+        "source_asset_id",
+        "selected_hypothesis_id",
+        "hypotheses",
+        "raw_output_ref",
+        "anchors_ref"
+      ],
+      "properties": {
+        "rhythm_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selected_hypothesis_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RhythmHypothesis"
+          }
+        },
+        "raw_output_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "anchors_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RhythmAnalysisDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "RhythmAnalysis"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/RhythmAnalysis"
+        }
+      }
+    },
+    "ValidationReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "checks",
+        "issues",
+        "allowed_exports",
+        "structural_state"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_name",
+              "passed",
+              "issue_ids"
+            ],
+            "properties": {
+              "check_name": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "issue_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "allowed_exports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "structural_state": {
+          "enum": [
+            "unchecked",
+            "valid",
+            "invalid"
+          ]
+        }
+      }
+    },
+    "ValidationReportDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ValidationReport"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ValidationReport"
+        }
+      }
+    },
+    "ExportBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "tab_revision_ref",
+        "items",
+        "display_mapping_ref",
+        "exporter_version"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tab_revision_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "format",
+              "state",
+              "artifact_ref",
+              "losses"
+            ],
+            "properties": {
+              "format": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "available",
+                  "unsupported",
+                  "failed"
+                ]
+              },
+              "artifact_ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ArtifactRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "losses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Issue"
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "available"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "artifact_ref": {
+                      "$ref": "#/$defs/ArtifactRef"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "artifact_ref": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "display_mapping_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "exporter_version": {
+          "type": "string"
+        }
+      }
+    },
+    "ExportBundleDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ExportBundle"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ExportBundle"
+        }
+      }
+    },
+    "DisplayMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "display_artifact_ref",
+        "importer",
+        "entries"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_artifact_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "importer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "score_note_id",
+              "observation_refs",
+              "external_address"
+            ],
+            "properties": {
+              "score_note_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "observation_refs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/EventRef"
+                }
+              },
+              "external_address": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "DisplayMappingDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "DisplayMapping"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/DisplayMapping"
+        }
+      }
+    },
+    "PlaybackBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "rhythm",
+        "display_mapping",
+        "audio_items",
+        "downloads",
+        "available_modes"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/TabRevisionDocument"
+        },
+        "rhythm": {
+          "$ref": "#/$defs/RhythmAnalysisDocument"
+        },
+        "display_mapping": {
+          "$ref": "#/$defs/DisplayMappingDocument"
+        },
+        "audio_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "asset_id",
+              "role",
+              "instrument_class",
+              "source_part_ids",
+              "artifact_id",
+              "audio_asset"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "role": {
+                "enum": [
+                  "source",
+                  "stem"
+                ]
+              },
+              "instrument_class": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source_part_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "artifact_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "audio_asset": {
+                "$ref": "#/$defs/AudioAssetDocument"
+              }
+            }
+          }
+        },
+        "downloads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "artifact_id",
+              "url",
+              "expires_at"
+            ],
+            "properties": {
+              "artifact_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "available_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProcessingError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "StageManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "stage_name",
+        "attempt_id",
+        "input_fingerprint",
+        "inputs",
+        "outputs",
+        "required_output_names",
+        "issues"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stage_name": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "input_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArtifactRef"
+          }
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArtifactRef"
+          }
+        },
+        "required_output_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "StageManifestDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "StageManifest"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/StageManifest"
+        }
+      }
+    },
+    "StageResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "attempt_id",
+        "stage_name",
+        "input_fingerprint",
+        "state",
+        "manifest_ref",
+        "issues",
+        "error",
+        "started_at",
+        "finished_at"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stage_name": {
+          "type": "string"
+        },
+        "input_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "state": {
+          "enum": [
+            "succeeded",
+            "needs_review",
+            "failed"
+          ]
+        },
+        "manifest_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProcessingError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "$ref": "#/$defs/ProcessingError"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "manifest_ref": {
+                "$ref": "#/$defs/ArtifactRef"
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StageResultDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "StageResult"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/StageResult"
+        }
+      }
+    },
+    "StartCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "command_id",
+        "job_id",
+        "run_id",
+        "correlation_id",
+        "created_at",
+        "request_ref"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "command_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "request_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        }
+      }
+    },
+    "StageDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command_id",
+        "job_id",
+        "run_id",
+        "stage_name",
+        "attempt_id",
+        "manifest_ref",
+        "decision",
+        "reason_code"
+      ],
+      "properties": {
+        "command_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stage_name": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "decision": {
+          "enum": [
+            "accepted",
+            "rejected"
+          ]
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AnalysisEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event_id",
+        "job_id",
+        "run_id",
+        "correlation_id",
+        "event_type",
+        "stage_name",
+        "attempt_id",
+        "stage_sequence",
+        "created_at",
+        "stage_result_ref",
+        "result_manifest_ref",
+        "error"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "enum": [
+            "progress",
+            "completed",
+            "failed"
+          ]
+        },
+        "stage_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage_sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "stage_result_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result_manifest_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProcessingError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage_name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stage_name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attempt_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "event_type": {
+                      "enum": [
+                        "completed",
+                        "failed"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "stage_result_ref": {
+                      "$ref": "#/$defs/ArtifactRef"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "attempt_id": {
+                "type": "null"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "event_type": {
+                      "const": "completed"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "result_manifest_ref": {
+                      "$ref": "#/$defs/ArtifactRef"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "$ref": "#/$defs/ProcessingError"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AttemptRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_fingerprint",
+        "expected_previous_attempt_id"
+      ],
+      "properties": {
+        "input_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "expected_previous_attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AttemptSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_id",
+        "stage_name",
+        "input_fingerprint",
+        "state",
+        "result_ref",
+        "manifest_ref",
+        "decision",
+        "reason_code"
+      ],
+      "properties": {
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stage_name": {
+          "type": "string"
+        },
+        "input_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "running",
+            "proposed",
+            "accepted",
+            "rejected",
+            "failed"
+          ]
+        },
+        "result_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manifest_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "enum": [
+                "accepted",
+                "rejected"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RunSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "state",
+        "request_ref",
+        "config_ref",
+        "result_manifest_ref",
+        "attempts"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed"
+          ]
+        },
+        "request_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "config_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "result_manifest_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AttemptSnapshot"
+          }
+        }
+      },
+      "description": "attempts содержит только актуальную попытку каждой стадии; история хранится отдельно в analysis_attempts."
+    },
+    "NoteObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_id",
+        "source_start_sec",
+        "source_end_sec",
+        "pitch_midi",
+        "pitch_offset_cents",
+        "confidence",
+        "source_candidates",
+        "roles",
+        "pitch_contour_ref",
+        "model_velocity",
+        "predecessors"
+      ],
+      "properties": {
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_start_sec": {
+          "type": "number"
+        },
+        "source_end_sec": {
+          "type": "number"
+        },
+        "pitch_midi": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "pitch_offset_cents": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_part_id",
+              "confidence"
+            ],
+            "properties": {
+              "source_part_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Confidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pitch_contour_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_velocity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predecessors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventRef"
+          }
+        }
+      }
+    },
+    "NoteLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "coverage",
+        "events",
+        "issues"
+      ],
+      "properties": {
+        "availability": {
+          "enum": [
+            "available",
+            "not_run",
+            "unsupported",
+            "failed"
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          }
+        },
+        "events": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NoteObservation"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NoteObservation"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "events": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NoteObservationSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_asset_id",
+        "source_analysis_ref",
+        "variant",
+        "notes",
+        "model_output_ref",
+        "parent_set_ref"
+      ],
+      "properties": {
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_analysis_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "variant": {
+          "enum": [
+            "raw",
+            "processed",
+            "reference"
+          ]
+        },
+        "notes": {
+          "$ref": "#/$defs/NoteLayer"
+        },
+        "model_output_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parent_set_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "NoteObservationSetDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "NoteObservationSet"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteObservationSet"
+        }
+      }
+    },
+    "NoteChangeSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent_set_ref",
+        "result_set_ref",
+        "changes"
+      ],
+      "properties": {
+        "parent_set_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "result_set_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "change_id",
+              "action",
+              "before",
+              "after",
+              "reason_code"
+            ],
+            "properties": {
+              "change_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "action": {
+                "enum": [
+                  "insert",
+                  "drop",
+                  "move",
+                  "merge",
+                  "split"
+                ]
+              },
+              "before": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/EventRef"
+                }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/EventRef"
+                }
+              },
+              "reason_code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "NoteChangeSetDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "NoteChangeSet"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteChangeSet"
+        }
+      }
+    },
+    "ScoreDraftDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ScoreDraft"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ScoreDraft"
+        }
+      }
+    },
+    "RunManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "config_ref",
+        "stages",
+        "outputs"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "config_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stage_name",
+              "attempt_id",
+              "manifest_ref"
+            ],
+            "properties": {
+              "stage_name": {
+                "type": "string"
+              },
+              "attempt_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "manifest_ref": {
+                "$ref": "#/$defs/ArtifactRef"
+              }
+            }
+          }
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ArtifactRef"
+          }
+        }
+      }
+    },
+    "RunManifestDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "run_id",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "RunManifest"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/RunManifest"
         }
       }
     }
