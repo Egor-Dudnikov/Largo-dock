@@ -1,5 +1,9 @@
 # Cоглашение контрактов MVP
 
+[Документация Largo](../README.md) / [Обработка звука](README.md)
+
+[Структуры](#2-общие-структуры) · [Модули](#5-матрица-входов-и-выходов-модулей) · [Поля](#6-поля-входных-и-выходных-документов-генератора) · [Сообщения](#8-go--python-каналы-и-сообщения) · [Плеер](#9-редактор-публикация-и-плеер) · [Тренировка](#10-модули-проверки-игры-и-хранение-событий) · [Эксперименты](#12-эксперименты-версии-и-проверки-реализации)
+
 ## 1. Назначение и обозначения
 
 > Область документа — генерация табулатуры и её взаимодействие с Go, редактором, плеером и проверкой игры.
@@ -82,9 +86,9 @@ StartCommand.request содержит input_asset_ref оригинала и conf
 
 ### 4.2. Внутренние данные Python
 
-[Архитектура Python-воркера](Python_Worker_Architecture.md) — зависимости этапов, рабочие данные, повторы и проверка результата.
+[Архитектура Python-воркера](Архитектура%20Python-воркера.md) — зависимости этапов, рабочие данные, повторы и проверка результата.
 
-Python выбирает зависимости и порядок выполнения, передаёт временные данные между задачами и ограничивает число повторов. В исследовательском запуске сохраняются промежуточные результаты и связи между ними, полная фактическая конфигурация, версии и SHA-256 весов моделей. Хранилище Go и внешний протокол этих структур не требуют. Правила очистки и сохранения описаны в [архитектуре воркера](Python_Worker_Architecture.md#3-ответственность-файлов).
+Python выбирает зависимости и порядок выполнения, передаёт временные данные между задачами и ограничивает число повторов. В исследовательском запуске сохраняются промежуточные результаты и связи между ними, полная фактическая конфигурация, версии и SHA-256 весов моделей. Хранилище Go и внешний протокол этих структур не требуют. Правила очистки и сохранения описаны в [архитектуре воркера](Архитектура%20Python-воркера.md#3-ответственность-файлов).
 
 
 ### 4.3. Внутренние структуры и публикуемый снимок
@@ -543,7 +547,7 @@ DatasetRevision.data: `dataset_id:UUID`, `split_revision:string`, `items:{item_i
 
 EvaluationProtocol.data: `protocol_id:UUID`, `version:string`, `metric_names:string[]`, `onset_tolerance_sec:Sec`, `pitch_tolerance_cents:number`, `offset_abs_tolerance_sec:Sec`, `offset_relative_tolerance:number`, `aggregation_unit:work|performer`, `confidence_level:number`, `seed:int`.
 
-ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]`, `experiment_refs:Ref[]`, `per_item:{item_id:UUID,configuration_id:string,metrics:map<string,number|null>,issues:Issue[]}[]`, `comparisons:{baseline_config:string,candidate_config:string,metric:string,delta:number,ci_low:number|null,ci_high:number|null}[]`, `stage_measurements:{experiment_id:UUID,stage_name:string,cold_start:bool,elapsed_sec:Sec,peak_ram_bytes:int|null,peak_vram_bytes:int|null}[]`. Вывод о качестве использует [правила экспериментов](<Largo-dock/Обработка звука/Альтернативы и эксперименты.md>), а не только демонстрацию нового модуля.
+ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]`, `experiment_refs:Ref[]`, `per_item:{item_id:UUID,configuration_id:string,metrics:map<string,number|null>,issues:Issue[]}[]`, `comparisons:{baseline_config:string,candidate_config:string,metric:string,delta:number,ci_low:number|null,ci_high:number|null}[]`, `stage_measurements:{experiment_id:UUID,stage_name:string,cold_start:bool,elapsed_sec:Sec,peak_ram_bytes:int|null,peak_vram_bytes:int|null}[]`. Вывод о качестве использует [правила экспериментов](Альтернативы%20и%20эксперименты.md), а не только демонстрацию нового модуля.
 
 Каждый contract_type получает JSON Schema и валидируемые примеры. Опубликованная схема неизменна. Новые поля получают новую ревизию, потребители объявляют поддержанные версии. Изменение единиц/смысла требует преобразования. Старая строгая схема не считается совместимой с новым полем только из-за его необязательности.
 
