@@ -155,6 +155,10 @@ Table jobs {
   user_id uuid [not null]
   parent_job_id uuid
   status job_status [not null, default: 'pending']
+  stage varchar(64) [note: 'Only during processing']
+  request_operation text
+  idempotency_key varchar(128)
+  request_hash text
   progress smallint
   audio_object_key text [not null]
   audio_format varchar(10) [not null]
@@ -178,6 +182,7 @@ Table jobs {
   }
 
   Indexes {
+    (user_id, request_operation, idempotency_key) [unique, name: 'uq_jobs_idempotency', note: 'WHERE idempotency_key IS NOT NULL']
     (user_id, created_at) [name: 'idx_jobs_user_created', sort: 'desc']
     status [name: 'idx_jobs_status']
     parent_job_id [name: 'idx_jobs_parent']
@@ -304,10 +309,13 @@ Table training_sessions {
   id uuid [pk, default: `gen_random_uuid()`]
   user_id uuid [not null]
   tab_id uuid [not null]
-  revision_id uuid [note: 'Exact reference for new training sessions; full training migration pending']
-  accuracy numeric(5,2) [not null]
-  duration_sec integer [not null]
-  note_results jsonb [not null]
+  revision_id uuid [note: 'Required for v2']
+  registration jsonb
+  final_snapshot jsonb
+  final_sequence_number bigint
+  accuracy numeric(5,2)
+  duration_sec integer
+  note_results jsonb
   segment_results jsonb
   schema_version integer [not null, default: 1]
   created_at timestamptz [not null, default: `now()`]
@@ -321,11 +329,13 @@ Table training_sessions {
   }
 
   Indexes {
+    (id, schema_version) [unique]
+    (id, final_sequence_number) [unique]
     (user_id, created_at DESC) [name: 'idx_training_user_created']
     tab_id [name: 'idx_training_tab']
   }
 
-  Note: 'Detailed note and segment results use version 1 JSON Schemas in backend/database/json_schemas/. Go validates shape, note references, count arithmetic and Tab ownership through tabs -> jobs -> users.'
+  Note: 'Legacy v1 retains accuracy and notes. v2 uses registration and final_snapshot. See migration 000004 for checks.'
 }
 
 // ============================================
@@ -401,3 +411,24 @@ Ref: tab_revisions.tab_id > tabs.id [delete: cascade]
 Ref: tab_revisions.(tab_id, parent_revision_id) > tab_revisions.(tab_id, revision_id)
 Ref: tabs.(id, current_revision_id) > tab_revisions.(tab_id, revision_id)
 Ref: training_sessions.(tab_id, revision_id) > tab_revisions.(tab_id, revision_id) [delete: restrict]
+
+Table training_event_batches {
+  session_id uuid [not null]
+  schema_version integer [not null, default: 2]
+  batch_id uuid [not null]
+  sequence_start bigint [not null]
+  sequence_end bigint [not null]
+  payload jsonb [not null]
+  indexes {
+    (session_id, batch_id) [pk]
+    (session_id, sequence_start) [unique]
+  }
+}
+Table training_reports {
+  report_id uuid [pk]
+  session_id uuid [unique, not null]
+  final_sequence_number bigint [not null]
+  content jsonb [not null]
+}
+Ref: training_event_batches.(session_id, schema_version) > training_sessions.(id, schema_version) [delete: cascade]
+Ref: training_reports.(session_id, final_sequence_number) > training_sessions.(id, final_sequence_number) [delete: cascade]

@@ -79,11 +79,13 @@
         },
         "artifact_type": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 50
         },
         "content_type": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "sha256": {
           "type": "string",
@@ -91,7 +93,7 @@
         },
         "size_bytes": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 1
         },
         "contract_type": {
           "type": [
@@ -118,13 +120,15 @@
               "enum": [
                 "local",
                 "minio"
-              ]
+              ],
+              "type": "string"
             },
             "space": {
               "enum": [
                 "audio",
                 "artifacts"
-              ]
+              ],
+              "type": "string"
             },
             "object_key": {
               "type": "string",
@@ -220,7 +224,8 @@
             "raw_activation",
             "uncalibrated_score",
             "probability"
-          ]
+          ],
+          "type": "string"
         },
         "calibration_ref": {
           "anyOf": [
@@ -238,7 +243,8 @@
           "if": {
             "properties": {
               "kind": {
-                "const": "probability"
+                "const": "probability",
+                "type": "string"
               }
             }
           },
@@ -282,7 +288,8 @@
             "info",
             "warning",
             "error"
-          ]
+          ],
+          "type": "string"
         },
         "message": {
           "type": "string"
@@ -325,7 +332,8 @@
             "known",
             "unknown",
             "not_applicable"
-          ]
+          ],
+          "type": "string"
         },
         "value": {
           "anyOf": [
@@ -353,7 +361,8 @@
           "if": {
             "properties": {
               "state": {
-                "const": "known"
+                "const": "known",
+                "type": "string"
               }
             }
           },
@@ -388,7 +397,8 @@
             "known",
             "unknown",
             "not_applicable"
-          ]
+          ],
+          "type": "string"
         },
         "value": {
           "anyOf": [
@@ -416,7 +426,8 @@
           "if": {
             "properties": {
               "state": {
-                "const": "known"
+                "const": "known",
+                "type": "string"
               }
             }
           },
@@ -451,7 +462,8 @@
             "known",
             "unknown",
             "not_applicable"
-          ]
+          ],
+          "type": "string"
         },
         "value": {
           "anyOf": [
@@ -459,7 +471,8 @@
               "enum": [
                 "down",
                 "up"
-              ]
+              ],
+              "type": "string"
             },
             {
               "type": "null"
@@ -482,7 +495,8 @@
           "if": {
             "properties": {
               "state": {
-                "const": "known"
+                "const": "known",
+                "type": "string"
               }
             }
           },
@@ -492,7 +506,8 @@
                 "enum": [
                   "down",
                   "up"
-                ]
+                ],
+                "type": "string"
               }
             }
           },
@@ -598,7 +613,8 @@
           "enum": [
             "guitar",
             "accompaniment"
-          ]
+          ],
+          "type": "string"
         },
         "symbol": {
           "$ref": "#/$defs/StringProperty"
@@ -685,7 +701,8 @@
             "not_run",
             "unsupported",
             "failed"
-          ]
+          ],
+          "type": "string"
         },
         "coverage": {
           "type": "array",
@@ -718,7 +735,8 @@
           "if": {
             "properties": {
               "availability": {
-                "const": "available"
+                "const": "available",
+                "type": "string"
               }
             }
           },
@@ -785,7 +803,8 @@
             "not_run",
             "unsupported",
             "failed"
-          ]
+          ],
+          "type": "string"
         },
         "coverage": {
           "type": "array",
@@ -818,7 +837,8 @@
           "if": {
             "properties": {
               "availability": {
-                "const": "available"
+                "const": "available",
+                "type": "string"
               }
             }
           },
@@ -979,7 +999,8 @@
             "attack",
             "continuation",
             "unknown"
-          ]
+          ],
+          "type": "string"
         },
         "tie_group_id": {
           "anyOf": [
@@ -1286,7 +1307,8 @@
             "no_position",
             "holding_conflict",
             "budget_exhausted"
-          ]
+          ],
+          "type": "string"
         },
         "candidate_count": {
           "type": "integer",
@@ -1316,7 +1338,8 @@
             "strum_direction",
             "muting",
             "accent"
-          ]
+          ],
+          "type": "string"
         },
         "allowed": {
           "type": "boolean"
@@ -1409,7 +1432,8 @@
           "enum": [
             "transcription",
             "arrangement"
-          ]
+          ],
+          "type": "string"
         },
         "evaluation_mask": {
           "type": "array",
@@ -1422,14 +1446,16 @@
             "unchecked",
             "valid",
             "invalid"
-          ]
+          ],
+          "type": "string"
         },
         "review_state": {
           "enum": [
             "content_unverified",
             "needs_review",
             "reviewed"
-          ]
+          ],
+          "type": "string"
         },
         "validation_ref": {
           "$ref": "#/$defs/ArtifactRef"
@@ -1467,7 +1493,8 @@
             "loopback",
             "acoustic",
             "manual"
-          ]
+          ],
+          "type": "string"
         },
         "offset_sec": {
           "type": "number"
@@ -1648,7 +1675,8 @@
           "enum": [
             "backing",
             "free_tempo"
-          ]
+          ],
+          "type": "string"
         },
         "detector_version": {
           "type": "string"
@@ -1831,7 +1859,8 @@
           "enum": [
             "provisional",
             "final"
-          ]
+          ],
+          "type": "string"
         }
       }
     },
@@ -1889,7 +1918,8 @@
             "missed",
             "extra",
             "uncertain"
-          ]
+          ],
+          "type": "string"
         },
         "timing_deviation_sec": {
           "anyOf": [
@@ -1915,7 +1945,8 @@
           "enum": [
             "provisional",
             "final"
-          ]
+          ],
+          "type": "string"
         },
         "issues": {
           "type": "array",
@@ -1933,7 +1964,8 @@
                 "enum": [
                   "matched",
                   "missed"
-                ]
+                ],
+                "type": "string"
               }
             }
           },
@@ -1996,7 +2028,8 @@
             "uncertain",
             "excluded",
             "not_supported"
-          ]
+          ],
+          "type": "string"
         },
         "error_kind": {
           "anyOf": [
@@ -2038,7 +2071,8 @@
           "if": {
             "properties": {
               "property": {
-                "const": "attack"
+                "const": "attack",
+                "type": "string"
               },
               "measured_value": {
                 "type": "number"
@@ -2052,7 +2086,8 @@
           "then": {
             "properties": {
               "unit": {
-                "const": "sec"
+                "const": "sec",
+                "type": "string"
               }
             }
           }
@@ -2217,7 +2252,8 @@
             "client",
             "rescore",
             "retranscribe"
-          ]
+          ],
+          "type": "string"
         },
         "parent_report_id": {
           "anyOf": [
@@ -2304,10 +2340,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "TabRevision"
+          "const": "TabRevision",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2338,10 +2376,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "ChordAnalysis"
+          "const": "ChordAnalysis",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2372,10 +2412,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "StrumAnalysis"
+          "const": "StrumAnalysis",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2406,10 +2448,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "TrainingSession"
+          "const": "TrainingSession",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2440,10 +2484,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "TrainingReport"
+          "const": "TrainingReport",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2464,158 +2510,27 @@
     "TrainingEvent": {
       "oneOf": [
         {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "event_id",
-            "sequence_number",
-            "type",
-            "payload",
-            "supersedes_event_id"
-          ],
-          "properties": {
-            "event_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "sequence_number": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "type": {
-              "const": "observation"
-            },
-            "payload": {
-              "$ref": "#/$defs/PerformanceObservation"
-            },
-            "supersedes_event_id": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          }
+          "$ref": "#/$defs/TrainingObservationEvent"
         },
         {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "event_id",
-            "sequence_number",
-            "type",
-            "payload",
-            "supersedes_event_id"
-          ],
-          "properties": {
-            "event_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "sequence_number": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "type": {
-              "const": "occurrence"
-            },
-            "payload": {
-              "$ref": "#/$defs/ExpectedOccurrence"
-            },
-            "supersedes_event_id": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          }
+          "$ref": "#/$defs/TrainingOccurrenceEvent"
         },
         {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "event_id",
-            "sequence_number",
-            "type",
-            "payload",
-            "supersedes_event_id"
-          ],
-          "properties": {
-            "event_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "sequence_number": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "type": {
-              "const": "match"
-            },
-            "payload": {
-              "$ref": "#/$defs/MatchResult"
-            },
-            "supersedes_event_id": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          }
+          "$ref": "#/$defs/TrainingMatchEvent"
         },
         {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "event_id",
-            "sequence_number",
-            "type",
-            "payload",
-            "supersedes_event_id"
-          ],
-          "properties": {
-            "event_id": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "sequence_number": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "type": {
-              "const": "property_result"
-            },
-            "payload": {
-              "$ref": "#/$defs/PropertyResult"
-            },
-            "supersedes_event_id": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          }
+          "$ref": "#/$defs/TrainingPropertyResultEvent"
         }
-      ]
+      ],
+      "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+          "observation": "#/$defs/TrainingObservationEvent",
+          "occurrence": "#/$defs/TrainingOccurrenceEvent",
+          "match": "#/$defs/TrainingMatchEvent",
+          "property_result": "#/$defs/TrainingPropertyResultEvent"
+        }
+      }
     },
     "TrainingEventBatch": {
       "type": "object",
@@ -2668,22 +2583,7 @@
         "missing_ranges": {
           "type": "array",
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "from",
-              "to"
-            ],
-            "properties": {
-              "from": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "to": {
-                "type": "integer",
-                "minimum": 1
-              }
-            }
+            "$ref": "#/$defs/MissingRange"
           }
         }
       }
@@ -2738,7 +2638,8 @@
           "enum": [
             "identity",
             "piecewise_linear"
-          ]
+          ],
+          "type": "string"
         },
         "points": {
           "type": "array",
@@ -2768,7 +2669,8 @@
           "if": {
             "properties": {
               "mode": {
-                "const": "identity"
+                "const": "identity",
+                "type": "string"
               }
             }
           },
@@ -2852,10 +2754,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "AudioAsset"
+          "const": "AudioAsset",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -2889,13 +2793,15 @@
             "baseline_solo",
             "mvp_solo",
             "mvp_mix"
-          ]
+          ],
+          "type": "string"
         },
         "input_mode": {
           "enum": [
             "solo",
             "mix"
-          ]
+          ],
+          "type": "string"
         },
         "instrument": {
           "$ref": "#/$defs/Instrument"
@@ -2904,7 +2810,46 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "const": "TabRevision",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "RhythmAnalysis",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "ValidationReport",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "MusicXML",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "DisplayMapping",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "ExportBundle",
+                "type": "string"
+              }
+            }
+          ]
         },
         "limits": {
           "type": "object",
@@ -2915,12 +2860,12 @@
           ],
           "properties": {
             "max_duration_sec": {
-              "type": "number",
-              "exclusiveMinimum": 0
+              "type": "integer",
+              "const": 420
             },
             "max_file_bytes": {
               "type": "integer",
-              "minimum": 1
+              "const": 50000000
             }
           }
         }
@@ -2930,21 +2875,24 @@
           "if": {
             "properties": {
               "pipeline_profile": {
-                "const": "mvp_mix"
+                "const": "mvp_mix",
+                "type": "string"
               }
             }
           },
           "then": {
             "properties": {
               "input_mode": {
-                "const": "mix"
+                "const": "mix",
+                "type": "string"
               }
             }
           },
           "else": {
             "properties": {
               "input_mode": {
-                "const": "solo"
+                "const": "solo",
+                "type": "string"
               }
             }
           }
@@ -3060,7 +3008,8 @@
                   "detected",
                   "manual",
                   "reference"
-                ]
+                ],
+                "type": "string"
               }
             }
           }
@@ -3075,7 +3024,8 @@
           ],
           "properties": {
             "interpolation": {
-              "const": "piecewise_linear"
+              "const": "piecewise_linear",
+              "type": "string"
             },
             "points": {
               "type": "array",
@@ -3188,10 +3138,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "RhythmAnalysis"
+          "const": "RhythmAnalysis",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -3268,7 +3220,8 @@
             "unchecked",
             "valid",
             "invalid"
-          ]
+          ],
+          "type": "string"
         }
       }
     },
@@ -3285,10 +3238,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "ValidationReport"
+          "const": "ValidationReport",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -3344,7 +3299,8 @@
                   "available",
                   "unsupported",
                   "failed"
-                ]
+                ],
+                "type": "string"
               },
               "artifact_ref": {
                 "anyOf": [
@@ -3368,7 +3324,8 @@
                 "if": {
                   "properties": {
                     "state": {
-                      "const": "available"
+                      "const": "available",
+                      "type": "string"
                     }
                   }
                 },
@@ -3411,10 +3368,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "ExportBundle"
+          "const": "ExportBundle",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -3500,10 +3459,12 @@
       ],
       "properties": {
         "contract_type": {
-          "const": "DisplayMapping"
+          "const": "DisplayMapping",
+          "type": "string"
         },
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "document_id": {
           "type": "string",
@@ -3564,7 +3525,8 @@
                 "enum": [
                   "source",
                   "stem"
-                ]
+                ],
+                "type": "string"
               },
               "instrument_class": {
                 "anyOf": [
@@ -3644,7 +3606,8 @@
       ],
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 50
         },
         "message": {
           "type": "string"
@@ -3667,7 +3630,8 @@
       ],
       "properties": {
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "command_id": {
           "type": "string",
@@ -3703,7 +3667,8 @@
       ],
       "properties": {
         "schema_version": {
-          "const": "1.0"
+          "const": "1.0",
+          "type": "string"
         },
         "event_id": {
           "type": "string",
@@ -3722,7 +3687,8 @@
             "progress",
             "completed",
             "failed"
-          ]
+          ],
+          "type": "string"
         },
         "created_at": {
           "type": "string",
@@ -3735,7 +3701,8 @@
         },
         "stage": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 64
         },
         "tab_ref": {
           "allOf": [
@@ -3745,7 +3712,8 @@
             {
               "properties": {
                 "contract_type": {
-                  "const": "TabRevision"
+                  "const": "TabRevision",
+                  "type": "string"
                 }
               }
             }
@@ -3756,7 +3724,7 @@
           "items": {
             "$ref": "#/$defs/ArtifactRef"
           },
-          "minItems": 2,
+          "minItems": 5,
           "uniqueItems": true,
           "allOf": [
             {
@@ -3767,7 +3735,8 @@
                 ],
                 "properties": {
                   "contract_type": {
-                    "const": "RhythmAnalysis"
+                    "const": "RhythmAnalysis",
+                    "type": "string"
                   }
                 }
               }
@@ -3780,7 +3749,50 @@
                 ],
                 "properties": {
                   "contract_type": {
-                    "const": "ValidationReport"
+                    "const": "ValidationReport",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "DisplayMapping",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "ExportBundle",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "artifact_type"
+                ],
+                "properties": {
+                  "artifact_type": {
+                    "const": "musicxml",
+                    "type": "string"
                   }
                 }
               }
@@ -3795,11 +3807,18 @@
         {
           "properties": {
             "event_type": {
-              "const": "progress"
+              "const": "progress",
+              "type": "string"
             },
-            "artifacts": false,
-            "error": false,
-            "tab_ref": false
+            "artifacts": {
+              "not": {}
+            },
+            "error": {
+              "not": {}
+            },
+            "tab_ref": {
+              "not": {}
+            }
           },
           "required": [
             "progress"
@@ -3808,11 +3827,18 @@
         {
           "properties": {
             "event_type": {
-              "const": "completed"
+              "const": "completed",
+              "type": "string"
             },
-            "error": false,
-            "progress": false,
-            "stage": false
+            "error": {
+              "not": {}
+            },
+            "progress": {
+              "not": {}
+            },
+            "stage": {
+              "not": {}
+            }
           },
           "required": [
             "tab_ref",
@@ -3822,18 +3848,213 @@
         {
           "properties": {
             "event_type": {
-              "const": "failed"
+              "const": "failed",
+              "type": "string"
             },
-            "artifacts": false,
-            "progress": false,
-            "stage": false,
-            "tab_ref": false
+            "artifacts": {
+              "not": {}
+            },
+            "progress": {
+              "not": {}
+            },
+            "stage": {
+              "not": {}
+            },
+            "tab_ref": {
+              "not": {}
+            }
           },
           "required": [
             "error"
           ]
         }
       ]
+    },
+    "MissingRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TrainingObservationEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "observation",
+          "type": "string",
+          "enum": [
+            "observation"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/PerformanceObservation"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingOccurrenceEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "occurrence",
+          "type": "string",
+          "enum": [
+            "occurrence"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/ExpectedOccurrence"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingMatchEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "match",
+          "type": "string",
+          "enum": [
+            "match"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/MatchResult"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingPropertyResultEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "property_result",
+          "type": "string",
+          "enum": [
+            "property_result"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/PropertyResult"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
     }
   }
 }

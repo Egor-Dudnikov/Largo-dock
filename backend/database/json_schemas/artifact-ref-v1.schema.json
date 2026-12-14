@@ -28,11 +28,13 @@
     },
     "artifact_type": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 50
     },
     "content_type": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 100
     },
     "sha256": {
       "type": "string",
@@ -40,7 +42,7 @@
     },
     "size_bytes": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 1
     },
     "contract_type": {
       "type": [
@@ -67,13 +69,15 @@
           "enum": [
             "local",
             "minio"
-          ]
+          ],
+          "type": "string"
         },
         "space": {
           "enum": [
             "audio",
             "artifacts"
-          ]
+          ],
+          "type": "string"
         },
         "object_key": {
           "type": "string",

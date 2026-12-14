@@ -25,3 +25,34 @@ for case in examples["cases"]:
     assert (not errors) == case["valid"], (case["name"], [e.message for e in errors])
 validate(api)
 print(f'OK: {len(schema["$defs"])} schemas, {len(examples["cases"])} examples, {len(api["paths"])} paths')
+
+# Cross-check HTTP examples and references that are outside $defs.
+def check_http(ref, payload):
+    Draft202012Validator(
+        {"components": api["components"], "$ref": ref}, format_checker=FormatChecker()
+    ).validate(payload)
+
+
+artifact = json.loads((schemas / "artifact-ref-v1.schema.json").read_text(encoding="utf-8"))
+artifact.pop("$schema")
+assert artifact == schema["$defs"]["ArtifactRef"]
+events = api["paths"]["/jobs/{job_id}/events"]["get"]
+sample = events["responses"]["200"]["content"]["text/event-stream"]["example"]
+seen = set()
+for block in sample.strip().split("\n\n"):
+    if block.startswith(":"):
+        continue
+    fields = dict(line.split(": ", 1) for line in block.splitlines())
+    event = fields["event"]
+    seen.add(event)
+    check_http(events["x-sse-events"][event]["$ref"], json.loads(fields["data"]))
+assert {"snapshot", "progress", "completed"} <= seen
+
+finalize = api["paths"]["/training/sessions/{session_id}/finalize"]["post"]
+conflict = finalize["responses"]["409"]["content"]["application/problem+json"]
+check_http(conflict["schema"]["$ref"], conflict["example"])
+assert conflict["example"]["missing_ranges"]
+for name in ["Job", "JobProgressEvent"]:
+    assert "stage" in api["components"]["schemas"][name]["required"]
+assert schema["$defs"]["ArtifactRef"]["properties"]["size_bytes"]["minimum"] == 1
+print("OK: ArtifactRef, SSE, stage and finalize conflict")

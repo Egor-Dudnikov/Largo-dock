@@ -78,7 +78,7 @@ Fret считается от каподастра. Звучащая высота
 
 ### 4.1. GenerationRequest и конфигурация
 
-StartCommand.request содержит input_asset_ref оригинала и config. В GenerationConfig входят pipeline_profile, input_mode, instrument, required_outputs и limits (max_duration_sec, max_file_bytes). Python настраивает модели, этапы, ресурсы и таймауты самостоятельно. Согласованные профили — baseline_solo, mvp_solo и mvp_mix.
+StartCommand.request содержит input_asset_ref оригинала и config. В GenerationConfig входят pipeline_profile, input_mode, instrument, required_outputs и limits (max_duration_sec, max_file_bytes). Python настраивает модели, этапы, ресурсы и таймауты самостоятельно. Go выбирает профиль стенда (по умолчанию baseline_solo), фиксирует его в jobs.parameters.config и передаёт неизменным при повторе. Для baseline_solo и mvp_solo режим solo, для mvp_mix — mix. Строй Standard E, шесть струн, каподастр 0 и 24 лада. Лимиты для всех профилей включительно — 50 000 000 байт и 420 секунд. В required_outputs обязательны TabRevision, RhythmAnalysis, ValidationReport, MusicXML, DisplayMapping и ExportBundle.
 
 ### 4.2. Внутренние данные Python
 
@@ -368,11 +368,11 @@ MIDI и MusicXML — производные представления. Поте
 
 ### 8.2. Поля сообщений
 
-Каждое сообщение содержит schema_version, job_id, correlation_id и created_at. Команда получает command_id, событие AnalysisEvent — event_id и event_type. Повтор доставки сохраняет идентификатор и содержимое. События имеют взаимоисключающие наборы полей. Статус completed соответствует 100% на стороне Go.
+Каждое сообщение содержит schema_version, job_id, correlation_id и created_at. Команда получает command_id, событие AnalysisEvent — event_id и event_type. Повтор доставки сохраняет идентификатор и содержимое. События имеют взаимоисключающие наборы полей. Первое событие progress содержит 0 и stage=preprocess. Go передаёт этап в Job и SSE. После завершения stage=null. Статус completed соответствует 100% на стороне Go.
 
 ### 8.3. Принятие результата
 
-1. Python записывает готовые файлы в приватный бакет. tab_ref указывает на Document&lt;TabRevision&gt;. Массив artifacts включает карту RhythmAnalysis, ValidationReport и все файлы выдачи по профилю, в том числе ExportBundle, DisplayMapping, MusicXML и аудиоданные плеера при их наличии. Ссылки должны разрешаться в этой Job или в её исходник.
+1. Python записывает готовые файлы в приватный бакет. tab_ref указывает на Document&lt;TabRevision&gt;. Массив artifacts включает карту RhythmAnalysis, ValidationReport и обязательные ExportBundle, DisplayMapping, MusicXML (artifact_type=musicxml). Дополнительно передаются файлы плеера по профилю. Ссылки должны разрешаться в этой Job или в её исходник.
 2. Go проверяет типы, размер, SHA-256, ключи, обязательные выходы профиля, revision_id, идентификаторы нот, строй и карту времени. При временной недоступности MinIO обработку сообщения можно повторить. Невалидный итог завершает Job ошибкой без публикации частичной табулатуры.
 3. Под блокировкой Job Go повторно проверяет статус и event_id. Одна транзакция фиксирует inbox, конечные файлы, Tab, ревизию, current_revision_id и completed. Дубликат или событие для терминальной Job не меняет результат. SSE отправляется после COMMIT.
 4. Обработка progress не уменьшает процент и не публикует файлы. Ошибка failed завершает только указанную Job. Python продолжает вычисления самостоятельно, без подтверждений этапов от Go.
@@ -503,7 +503,7 @@ BatchReceipt: `batch_id:UUID`, `accepted_through:int>=0`, `missing_ranges:{from:
 
 Повтор event_id/sequence_number с тем же содержимым безопасен, с другим — 409. Финализация повторяется с прежним результатом и не создаёт вторую сессию.
 
-### 10.5. Серверный пересчёт и добровольное аудио
+### 10.5. Серверный пересчёт и добровольное аудио (после MVP)
 
 ReScoreRequest.data: `session_id:UUID`, `source_report_id:UUID`, `event_batch_refs:Ref[]`, `reference_revision_id:UUID`, `rules_ref:Ref`. Go передаёт Python командой, выход — новый TrainingReport, который принимает Go. Если остались только итоговые статусы, пересчёт ограничен агрегатами и это отражается в issues.
 
@@ -535,4 +535,4 @@ ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]
 
 До сквозного запуска нужны примеры: одиночная нота, созвучие, повтор, пауза, удержание через такт, затакт, переменный темп, capo/tuning, not_run, unknown, нерешённая аппликатура. До интеграции MVP — продолжение при смене гитары, loop, uncertain/excluded и повторная доставка пакета. Конфликты ручных редакций проверяются при добавлении редактора после MVP. Проверяются JSON, ссылки на существующие ID и файлы, арифметика высот, монотонность времени и сохранность экспорта.
 
-Для backend существующие схемы не считаются автоматически совместимыми с этими документами. Интеграция потребует согласования снимков результата, маски оценки и результатов тренировки; миграция пользовательских правок и публикации ручных редакций относится к post-MVP. Соседние файлы этим соглашением не изменяются.
+Миграции 000003–000005 описывают хранение версий, отчётов, пакетов и параметров Job. Пользовательские правки и публикация ручных редакций относятся к post-MVP.

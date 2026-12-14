@@ -66,15 +66,20 @@ info:
     операции создания Job. Повтор с тем же ключом и теми же данными возвращает
     исходный ответ,
 
-    с другими данными — `409 IDEMPOTENCY_CONFLICT`.
+    с другими данными — `409 IDEMPOTENCY_CONFLICT`. Ключ привязан к пользователю и операции upload или retry на срок жизни созданной Job.
 
+
+    ## Совместимость
+
+    В выдаче и списках только версии v2 с полной картой ритма. Для прямого чтения
+    старой табулатуры без ревизии возвращается 404. Такая Job имеет tab_id=null.
 
     ## Статусы и прогресс обработки
 
 
     Асинхронная генерация табулатуры — это Job с машиной состояний
 
-    `pending → queued → processing → completed | failed`. HTTP-запрос не ждёт
+    `pending → queued → processing → completed. Из любого активного статуса возможен failed`. HTTP-запрос не ждёт
     ML: загрузка возвращает
 
     `202 Accepted` и `job_id`. Состоянием Job владеет Go; Python только
@@ -106,7 +111,7 @@ info:
     зафиксированы в архитектурной документации и могут быть изменены без смены
     контракта:
 
-    лимит размера (50 МБ) и длительности (7 мин) аудио, требования к паролю,
+    требования к паролю,
     формат и размер аватара,
 
     TTL access/refresh-токенов, интервал heartbeat SSE, набор значений
@@ -545,9 +550,7 @@ paths:
                   type: string
                   format: binary
                   description: Изображение аватара.
-            encoding:
-              file:
-                contentType: image/png, image/jpeg, image/webp
+            x-file-content-types: image/png, image/jpeg, image/webp
       responses:
         '200':
           description: Аватар сохранён.
@@ -692,7 +695,7 @@ paths:
         через SSE или snapshot.
 
 
-        Лимиты (`x-proposed`): размер файла до 50 МБ, длительность до 7 минут.
+        Лимиты включительно — 50 000 000 байт и 420 секунд. Профиль выбирает Go из конфигурации сервера.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -701,9 +704,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/UploadAudioRequest'
-            encoding:
-              file:
-                contentType: audio/mpeg, audio/wav, audio/x-wav
+            x-file-content-types: audio/mpeg, audio/wav, audio/x-wav
       responses:
         '202':
           description: Файл принят, Job создана.
@@ -841,7 +842,7 @@ paths:
         | `snapshot` | `Job` | всегда первым сообщением после подключения |
 
         | `progress` | `JobProgressEvent` | смена статуса `queued`/`processing`
-        или рост `progress` |
+        или изменение stage, рост `progress` |
 
         | `completed` | `JobCompletedEvent` | Job завершена, табулатура готова;
         поток закрывается |
@@ -884,26 +885,16 @@ paths:
                 description: >-
                   Поток SSE-сообщений. Структура `data` каждого типа события
                   описана в `x-sse-events`.
-              example: >
+              example: |+
                 event: snapshot
-
-                data:
-                {"id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"queued","progress":null,"tab_id":null}
-
+                data: {"id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"queued","progress":null,"stage":null,"tab_id":null,"parent_job_id":null,"audio":{"format":"mp3","size_bytes":12345,"duration_sec":10},"parameters":{},"error":null,"created_at":"2026-12-14T08:00:00Z","updated_at":"2026-12-14T08:00:00Z","started_at":null,"completed_at":null}
 
                 event: progress
-
-                data:
-                {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"processing","progress":35}
-
-
-                : ping
-
+                data: {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"processing","progress":0,"stage":"preprocess"}
 
                 event: completed
+                data: {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"completed","progress":100,"tab_id":"b7a1c0de-2f43-4d0e-8a35-5d1f9e6c7b20"}
 
-                data:
-                {"job_id":"3f2b8c1e-5d4a-4b7e-9a1c-0e6d2f8b7a54","status":"completed","progress":100,"tab_id":"b7a1c0de-2f43-4d0e-8a35-5d1f9e6c7b20"}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1570,7 +1561,17 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: TRAINING_BATCH_GAPS с диапазонами либо TRAINING_FINALIZE_CONFLICT с пустым массивом.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/FinalizeConflict'
+              example:
+                type: about:blank
+                title: Пропущены события
+                status: 409
+                code: TRAINING_BATCH_GAPS
+                missing_ranges: [{from: 2, to: 4}]
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':
@@ -2011,6 +2012,23 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    FinalizeConflict:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [missing_ranges]
+          properties:
+            missing_ranges:
+              type: array
+              items:
+                $ref: '#/components/schemas/MissingRange'
+    MissingRange:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: {type: integer, minimum: 1}
+        to: {type: integer, minimum: 1}
     Problem:
       type: object
       description: >-
@@ -2357,13 +2375,21 @@ components:
         - completed
         - failed
       description: >
-        Машина состояний: `pending → queued → processing → completed | failed`.
+        Машина состояний: `pending → queued → processing → completed. Из любого активного статуса возможен failed`.
 
         `pending` — Job создана, команда ещё не опубликована; `queued` — команда
         в очереди;
 
         `processing` — Python-воркер обрабатывает; `completed` и `failed` —
-        терминальные.
+        терминальные. При потере progress допускается queued → completed.
+        Если событие опередило фиксацию queued, Go под блокировкой сначала фиксирует публикацию.
+        Первое progress устанавливает processing и started_at, при отсутствии progress started_at остаётся null.
+        Запоздалое событие не меняет терминальный статус.
+    JobStage:
+      type: [string, 'null']
+      minLength: 1
+      maxLength: 64
+      description: Текущий этап Python. null до первого этапа и после завершения Job.
     JobProgress:
       type:
         - integer
@@ -2423,8 +2449,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Параметры генерации, зафиксированные при создании Job. Пустой объект
-        допустим.
+        Публичные параметры. Внутренний снимок GenerationConfig хранится в jobs.parameters.config и в ответ не включается.
       properties:
         difficulty:
           $ref: '#/components/schemas/Difficulty'
@@ -2437,6 +2462,7 @@ components:
         - id
         - status
         - progress
+        - stage
         - parent_job_id
         - audio
         - parameters
@@ -2452,6 +2478,8 @@ components:
           format: uuid
         status:
           $ref: '#/components/schemas/JobStatus'
+        stage:
+          $ref: '#/components/schemas/JobStage'
         progress:
           $ref: '#/components/schemas/JobProgress'
         parent_job_id:
@@ -2529,6 +2557,7 @@ components:
         - job_id
         - status
         - progress
+        - stage
       description: Данные SSE-события `progress`.
       properties:
         job_id:
@@ -2540,6 +2569,8 @@ components:
             - pending
             - queued
             - processing
+        stage:
+          $ref: '#/components/schemas/JobStage'
         progress:
           $ref: '#/components/schemas/JobProgress'
     JobCompletedEvent:
@@ -2649,15 +2680,17 @@ components:
         artifact_type:
           type: string
           minLength: 1
+          maxLength: 50
         content_type:
           type: string
           minLength: 1
+          maxLength: 100
         sha256:
           type: string
           pattern: ^[0-9a-fA-F]{64}$
         size_bytes:
           type: integer
-          minimum: 0
+          minimum: 1
         contract_type:
           type:
           - string
@@ -2678,10 +2711,12 @@ components:
               enum:
               - local
               - minio
+              type: string
             space:
               enum:
               - audio
               - artifacts
+              type: string
             object_key:
               type: string
               minLength: 1
@@ -3078,6 +3113,7 @@ components:
           - raw_activation
           - uncalibrated_score
           - probability
+          type: string
         calibration_ref:
           anyOf:
           - $ref: '#/components/schemas/ArtifactRef'
@@ -3087,6 +3123,7 @@ components:
           properties:
             kind:
               const: probability
+              type: string
         then:
           properties:
             value:
@@ -3117,6 +3154,7 @@ components:
           - info
           - warning
           - error
+          type: string
         message:
           type: string
         event_refs:
@@ -3144,6 +3182,7 @@ components:
           - known
           - unknown
           - not_applicable
+          type: string
         value:
           anyOf:
           - type: string
@@ -3157,6 +3196,7 @@ components:
           properties:
             state:
               const: known
+              type: string
         then:
           properties:
             value:
@@ -3178,6 +3218,7 @@ components:
           - known
           - unknown
           - not_applicable
+          type: string
         value:
           anyOf:
           - type: boolean
@@ -3191,6 +3232,7 @@ components:
           properties:
             state:
               const: known
+              type: string
         then:
           properties:
             value:
@@ -3212,11 +3254,13 @@ components:
           - known
           - unknown
           - not_applicable
+          type: string
         value:
           anyOf:
           - enum:
             - down
             - up
+            type: string
           - type: 'null'
         confidence:
           anyOf:
@@ -3227,12 +3271,14 @@ components:
           properties:
             state:
               const: known
+              type: string
         then:
           properties:
             value:
               enum:
               - down
               - up
+              type: string
         else:
           properties:
             value:
@@ -3308,6 +3354,7 @@ components:
           enum:
           - guitar
           - accompaniment
+          type: string
         symbol:
           $ref: '#/components/schemas/StringProperty'
         inversion:
@@ -3371,6 +3418,7 @@ components:
           - not_run
           - unsupported
           - failed
+          type: string
         coverage:
           type: array
           items:
@@ -3390,6 +3438,7 @@ components:
           properties:
             availability:
               const: available
+              type: string
         then:
           properties:
             events:
@@ -3435,6 +3484,7 @@ components:
           - not_run
           - unsupported
           - failed
+          type: string
         coverage:
           type: array
           items:
@@ -3454,6 +3504,7 @@ components:
           properties:
             availability:
               const: available
+              type: string
         then:
           properties:
             events:
@@ -3567,6 +3618,7 @@ components:
           - attack
           - continuation
           - unknown
+          type: string
         tie_group_id:
           anyOf:
           - type: string
@@ -3763,6 +3815,7 @@ components:
           - no_position
           - holding_conflict
           - budget_exhausted
+          type: string
         candidate_count:
           type: integer
           minimum: 0
@@ -3786,6 +3839,7 @@ components:
           - strum_direction
           - muting
           - accent
+          type: string
         allowed:
           type: boolean
         reason_code:
@@ -3851,6 +3905,7 @@ components:
           enum:
           - transcription
           - arrangement
+          type: string
         evaluation_mask:
           type: array
           items:
@@ -3860,11 +3915,13 @@ components:
           - unchecked
           - valid
           - invalid
+          type: string
         review_state:
           enum:
           - content_unverified
           - needs_review
           - reviewed
+          type: string
         validation_ref:
           $ref: '#/components/schemas/ArtifactRef'
     CalibrationProfile:
@@ -3894,6 +3951,7 @@ components:
           - loopback
           - acoustic
           - manual
+          type: string
         offset_sec:
           type: number
         uncertainty_sec:
@@ -4026,6 +4084,7 @@ components:
           enum:
           - backing
           - free_tempo
+          type: string
         detector_version:
           type: string
         matcher_version:
@@ -4146,6 +4205,7 @@ components:
           enum:
           - provisional
           - final
+          type: string
     MatchResult:
       type: object
       additionalProperties: false
@@ -4184,6 +4244,7 @@ components:
           - missed
           - extra
           - uncertain
+          type: string
         timing_deviation_sec:
           anyOf:
           - type: number
@@ -4196,11 +4257,13 @@ components:
           enum:
           - provisional
           - final
+          type: string
         issues:
           type: array
           items:
             $ref: '#/components/schemas/Issue'
-      description: timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки; положительное значение — опоздание. Общая шкала учитывает clock_mapping, calibration и playback_segments; время готовности распознавания не используется.
+      description: timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки; положительное значение
+        — опоздание. Общая шкала учитывает clock_mapping, calibration и playback_segments; время готовности распознавания не используется.
       allOf:
       - if:
           properties:
@@ -4208,6 +4271,7 @@ components:
               enum:
               - matched
               - missed
+              type: string
         then:
           properties:
             expected_occurrence_id:
@@ -4250,6 +4314,7 @@ components:
           - uncertain
           - excluded
           - not_supported
+          type: string
         error_kind:
           anyOf:
           - type: string
@@ -4264,12 +4329,14 @@ components:
           - type: 'null'
         reason_code:
           type: string
-      description: Независимая оценка одного свойства. Для измерения отклонения атаки measured_value задано в секундах, unit=sec; источник — MatchResult по match_id. Ошибки высоты и времени не вытесняют друг друга.
+      description: Независимая оценка одного свойства. Для измерения отклонения атаки measured_value задано в секундах, unit=sec;
+        источник — MatchResult по match_id. Ошибки высоты и времени не вытесняют друг друга.
       allOf:
       - if:
           properties:
             property:
               const: attack
+              type: string
             measured_value:
               type: number
           required:
@@ -4279,6 +4346,7 @@ components:
           properties:
             unit:
               const: sec
+              type: string
     PropertyAggregate:
       type: object
       additionalProperties: false
@@ -4387,6 +4455,7 @@ components:
           - client
           - rescore
           - retranscribe
+          type: string
         parent_report_id:
           anyOf:
           - type: string
@@ -4424,8 +4493,10 @@ components:
       properties:
         contract_type:
           const: TabRevision
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4449,8 +4520,10 @@ components:
       properties:
         contract_type:
           const: ChordAnalysis
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4474,8 +4547,10 @@ components:
       properties:
         contract_type:
           const: StrumAnalysis
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4499,8 +4574,10 @@ components:
       properties:
         contract_type:
           const: TrainingSession
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4524,8 +4601,10 @@ components:
       properties:
         contract_type:
           const: TrainingReport
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4538,102 +4617,17 @@ components:
           $ref: '#/components/schemas/TrainingReport'
     TrainingEvent:
       oneOf:
-      - type: object
-        additionalProperties: false
-        required:
-        - event_id
-        - sequence_number
-        - type
-        - payload
-        - supersedes_event_id
-        properties:
-          event_id:
-            type: string
-            format: uuid
-          sequence_number:
-            type: integer
-            minimum: 1
-          type:
-            const: observation
-          payload:
-            $ref: '#/components/schemas/PerformanceObservation'
-          supersedes_event_id:
-            anyOf:
-            - type: string
-              format: uuid
-            - type: 'null'
-      - type: object
-        additionalProperties: false
-        required:
-        - event_id
-        - sequence_number
-        - type
-        - payload
-        - supersedes_event_id
-        properties:
-          event_id:
-            type: string
-            format: uuid
-          sequence_number:
-            type: integer
-            minimum: 1
-          type:
-            const: occurrence
-          payload:
-            $ref: '#/components/schemas/ExpectedOccurrence'
-          supersedes_event_id:
-            anyOf:
-            - type: string
-              format: uuid
-            - type: 'null'
-      - type: object
-        additionalProperties: false
-        required:
-        - event_id
-        - sequence_number
-        - type
-        - payload
-        - supersedes_event_id
-        properties:
-          event_id:
-            type: string
-            format: uuid
-          sequence_number:
-            type: integer
-            minimum: 1
-          type:
-            const: match
-          payload:
-            $ref: '#/components/schemas/MatchResult'
-          supersedes_event_id:
-            anyOf:
-            - type: string
-              format: uuid
-            - type: 'null'
-      - type: object
-        additionalProperties: false
-        required:
-        - event_id
-        - sequence_number
-        - type
-        - payload
-        - supersedes_event_id
-        properties:
-          event_id:
-            type: string
-            format: uuid
-          sequence_number:
-            type: integer
-            minimum: 1
-          type:
-            const: property_result
-          payload:
-            $ref: '#/components/schemas/PropertyResult'
-          supersedes_event_id:
-            anyOf:
-            - type: string
-              format: uuid
-            - type: 'null'
+      - $ref: '#/components/schemas/TrainingObservationEvent'
+      - $ref: '#/components/schemas/TrainingOccurrenceEvent'
+      - $ref: '#/components/schemas/TrainingMatchEvent'
+      - $ref: '#/components/schemas/TrainingPropertyResultEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          observation: '#/components/schemas/TrainingObservationEvent'
+          occurrence: '#/components/schemas/TrainingOccurrenceEvent'
+          match: '#/components/schemas/TrainingMatchEvent'
+          property_result: '#/components/schemas/TrainingPropertyResultEvent'
     TrainingEventBatch:
       type: object
       additionalProperties: false
@@ -4674,18 +4668,7 @@ components:
         missing_ranges:
           type: array
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - from
-            - to
-            properties:
-              from:
-                type: integer
-                minimum: 1
-              to:
-                type: integer
-                minimum: 1
+            $ref: '#/components/schemas/MissingRange'
     FinalizeTrainingRequest:
       type: object
       additionalProperties: false
@@ -4731,6 +4714,7 @@ components:
       properties:
         code:
           type: string
+          maxLength: 50
         message:
           type: string
         retryable:
@@ -4797,6 +4781,7 @@ components:
       properties:
         schema_version:
           const: '1.0'
+          type: string
         command_id:
           type: string
           format: uuid
@@ -4824,8 +4809,10 @@ components:
       properties:
         contract_type:
           const: DisplayMapping
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4849,8 +4836,10 @@ components:
       properties:
         contract_type:
           const: AudioAsset
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -4900,16 +4889,38 @@ components:
           - baseline_solo
           - mvp_solo
           - mvp_mix
+          type: string
         input_mode:
           enum:
           - solo
           - mix
+          type: string
         instrument:
           $ref: '#/components/schemas/Instrument'
         required_outputs:
           type: array
           items:
             type: string
+          uniqueItems: true
+          allOf:
+          - contains:
+              const: TabRevision
+              type: string
+          - contains:
+              const: RhythmAnalysis
+              type: string
+          - contains:
+              const: ValidationReport
+              type: string
+          - contains:
+              const: MusicXML
+              type: string
+          - contains:
+              const: DisplayMapping
+              type: string
+          - contains:
+              const: ExportBundle
+              type: string
         limits:
           type: object
           additionalProperties: false
@@ -4918,24 +4929,27 @@ components:
           - max_file_bytes
           properties:
             max_duration_sec:
-              type: number
-              exclusiveMinimum: 0
+              type: integer
+              const: 420
             max_file_bytes:
               type: integer
-              minimum: 1
+              const: 50000000
       allOf:
       - if:
           properties:
             pipeline_profile:
               const: mvp_mix
+              type: string
         then:
           properties:
             input_mode:
               const: mix
+              type: string
         else:
           properties:
             input_mode:
               const: solo
+              type: string
     ValidationReport:
       type: object
       additionalProperties: false
@@ -4981,6 +4995,7 @@ components:
           - unchecked
           - valid
           - invalid
+          type: string
     RhythmHypothesis:
       type: object
       additionalProperties: false
@@ -5052,6 +5067,7 @@ components:
                 - detected
                 - manual
                 - reference
+                type: string
         time_map:
           type: object
           additionalProperties: false
@@ -5062,6 +5078,7 @@ components:
           properties:
             interpolation:
               const: piecewise_linear
+              type: string
             points:
               type: array
               items:
@@ -5118,8 +5135,10 @@ components:
       properties:
         contract_type:
           const: RhythmAnalysis
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -5163,6 +5182,7 @@ components:
                 - available
                 - unsupported
                 - failed
+                type: string
               artifact_ref:
                 anyOf:
                 - $ref: '#/components/schemas/ArtifactRef'
@@ -5176,6 +5196,7 @@ components:
                 properties:
                   state:
                     const: available
+                    type: string
               then:
                 properties:
                   artifact_ref:
@@ -5240,8 +5261,10 @@ components:
       properties:
         contract_type:
           const: ExportBundle
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -5264,6 +5287,7 @@ components:
           enum:
           - identity
           - piecewise_linear
+          type: string
         points:
           type: array
           items:
@@ -5284,6 +5308,7 @@ components:
           properties:
             mode:
               const: identity
+              type: string
         then:
           properties:
             points:
@@ -5329,6 +5354,7 @@ components:
                 enum:
                 - source
                 - stem
+                type: string
               instrument_class:
                 anyOf:
                 - type: string
@@ -5381,8 +5407,10 @@ components:
       properties:
         contract_type:
           const: ValidationReport
+          type: string
         schema_version:
           const: '1.0'
+          type: string
         document_id:
           type: string
           format: uuid
@@ -5406,6 +5434,7 @@ components:
       properties:
         schema_version:
           const: '1.0'
+          type: string
         event_id:
           type: string
           format: uuid
@@ -5420,6 +5449,7 @@ components:
           - progress
           - completed
           - failed
+          type: string
         created_at:
           type: string
           format: date-time
@@ -5430,17 +5460,19 @@ components:
         stage:
           type: string
           minLength: 1
+          maxLength: 64
         tab_ref:
           allOf:
           - $ref: '#/components/schemas/ArtifactRef'
           - properties:
               contract_type:
                 const: TabRevision
+                type: string
         artifacts:
           type: array
           items:
             $ref: '#/components/schemas/ArtifactRef'
-          minItems: 2
+          minItems: 5
           uniqueItems: true
           allOf:
           - contains:
@@ -5450,6 +5482,7 @@ components:
               properties:
                 contract_type:
                   const: RhythmAnalysis
+                  type: string
           - contains:
               type: object
               required:
@@ -5457,32 +5490,182 @@ components:
               properties:
                 contract_type:
                   const: ValidationReport
+                  type: string
+          - contains:
+              type: object
+              required:
+              - contract_type
+              properties:
+                contract_type:
+                  const: DisplayMapping
+                  type: string
+          - contains:
+              type: object
+              required:
+              - contract_type
+              properties:
+                contract_type:
+                  const: ExportBundle
+                  type: string
+          - contains:
+              type: object
+              required:
+              - artifact_type
+              properties:
+                artifact_type:
+                  const: musicxml
+                  type: string
         error:
           $ref: '#/components/schemas/ProcessingError'
       oneOf:
       - properties:
           event_type:
             const: progress
-          artifacts: false
-          error: false
-          tab_ref: false
+            type: string
+          artifacts:
+            not: {}
+          error:
+            not: {}
+          tab_ref:
+            not: {}
         required:
         - progress
       - properties:
           event_type:
             const: completed
-          error: false
-          progress: false
-          stage: false
+            type: string
+          error:
+            not: {}
+          progress:
+            not: {}
+          stage:
+            not: {}
         required:
         - tab_ref
         - artifacts
       - properties:
           event_type:
             const: failed
-          artifacts: false
-          progress: false
-          stage: false
-          tab_ref: false
+            type: string
+          artifacts:
+            not: {}
+          progress:
+            not: {}
+          stage:
+            not: {}
+          tab_ref:
+            not: {}
         required:
         - error
+    TrainingObservationEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - sequence_number
+      - type
+      - payload
+      - supersedes_event_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        sequence_number:
+          type: integer
+          minimum: 1
+        type:
+          const: observation
+          type: string
+          enum:
+          - observation
+        payload:
+          $ref: '#/components/schemas/PerformanceObservation'
+        supersedes_event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    TrainingOccurrenceEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - sequence_number
+      - type
+      - payload
+      - supersedes_event_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        sequence_number:
+          type: integer
+          minimum: 1
+        type:
+          const: occurrence
+          type: string
+          enum:
+          - occurrence
+        payload:
+          $ref: '#/components/schemas/ExpectedOccurrence'
+        supersedes_event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    TrainingMatchEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - sequence_number
+      - type
+      - payload
+      - supersedes_event_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        sequence_number:
+          type: integer
+          minimum: 1
+        type:
+          const: match
+          type: string
+          enum:
+          - match
+        payload:
+          $ref: '#/components/schemas/MatchResult'
+        supersedes_event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    TrainingPropertyResultEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - event_id
+      - sequence_number
+      - type
+      - payload
+      - supersedes_event_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        sequence_number:
+          type: integer
+          minimum: 1
+        type:
+          const: property_result
+          type: string
+          enum:
+          - property_result
+        payload:
+          $ref: '#/components/schemas/PropertyResult'
+        supersedes_event_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
