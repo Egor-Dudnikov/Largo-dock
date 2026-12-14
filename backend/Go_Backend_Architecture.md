@@ -343,7 +343,7 @@ backend-go/
 
 ### Контракты генератора и выдача результата
 
-Протокол RabbitMQ описан в [§8 соглашения](<../Обработка звука/Предварительное соглашение контрактов MVP.md#8-go--python-каналы-и-сообщения>). [Схемы сообщений](database/json_schemas/mvp-v2.schema.json) общие для обоих сервисов.
+Протокол RabbitMQ описан в [§8 соглашения](<Largo-dock/Обработка звука/Предварительное соглашение контрактов MVP.md#8-go--python-каналы-и-сообщения>). [Схемы сообщений](database/json_schemas/mvp-v2.schema.json) общие для обоих сервисов.
 
 GET /tabs/{tab_id}/revisions/{revision_id} выдаёт принятую ревизию. Суффиксы /playback и /exports возвращают PlaybackBundle и Document&lt;ExportBundle&gt;. GET /artifacts/{artifact_id}/download обновляет временную ссылку после проверки владельца.
 

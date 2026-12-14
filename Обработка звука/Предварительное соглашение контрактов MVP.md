@@ -1,4 +1,4 @@
-# Предварительное соглашение контрактов MVP
+# Cоглашение контрактов MVP
 
 ## 1. Назначение и обозначения
 
@@ -78,18 +78,32 @@ Fret считается от каподастра. Звучащая высота
 
 ### 4.1. GenerationRequest и конфигурация
 
-StartCommand.request содержит input_asset_ref оригинала и config. В GenerationConfig входят pipeline_profile, input_mode, instrument, required_outputs и limits (max_duration_sec, max_file_bytes). Python настраивает модели, этапы, ресурсы и таймауты самостоятельно. Go выбирает профиль стенда (по умолчанию baseline_solo), фиксирует его в jobs.parameters.config и передаёт неизменным при повторе. Для baseline_solo и mvp_solo режим solo, для mvp_mix — mix. Строй Standard E, шесть струн, каподастр 0 и 24 лада. Лимиты для всех профилей включительно — 50 000 000 байт и 420 секунд. В required_outputs обязательны TabRevision, RhythmAnalysis, ValidationReport, MusicXML, DisplayMapping и ExportBundle.
+StartCommand.request содержит input_asset_ref оригинала и config. В GenerationConfig входят pipeline_profile, input_mode, instrument, required_outputs и limits (max_duration_sec, max_file_bytes). Python настраивает модели, этапы, ресурсы и таймауты самостоятельно. Go выбирает профиль из настроек развёртывания, фиксирует его в jobs.parameters.config и передаёт неизменным при повторе. На первом демонстрационном стенде применяется baseline_solo; для пользовательского MVP — mvp_mix. Профили baseline_solo и mvp_solo используют solo только для разработки и экспериментов; пользователь не выбирает режим. Серверный стенд первоначально использует Standard E, шесть струн, каподастр 0 и 24 лада. Эти значения не ограничивают внутренний Instrument: другой строй и каподастр остаются доступны в локальных настройках. Лимиты для всех профилей включительно — 50 000 000 байт и 420 секунд. В required_outputs обязательны TabRevision, RhythmAnalysis, ValidationReport, MusicXML, DisplayMapping и ExportBundle.
 
 ### 4.2. Внутренние данные Python
 
 [Архитектура Python-воркера](Python_Worker_Architecture.md) — зависимости этапов, рабочие данные, повторы и проверка результата.
 
-Python выбирает зависимости и порядок выполнения, передаёт временные данные между задачами и ограничивает число повторов. Для локальных экспериментов допустимы собственные журналы и снимки вычислений. Хранилище Go и внешний протокол этих структур не требуют.
+Python выбирает зависимости и порядок выполнения, передаёт временные данные между задачами и ограничивает число повторов. В исследовательском запуске сохраняются промежуточные результаты и связи между ними, полная фактическая конфигурация, версии и SHA-256 весов моделей. Хранилище Go и внешний протокол этих структур не требуют. Правила очистки и сохранения описаны в [архитектуре воркера](Python_Worker_Architecture.md#3-ответственность-файлов).
 
+
+### 4.3. Внутренние структуры и публикуемый снимок
+
+Таблицы §6 описывают рабочие данные Python. Публикуемые документы имеют тот же музыкальный смысл, но только поля, разрешённые backend JSON Schema. Для них нужны отдельные модели сериализации и явный сборщик снимка; прямой экспорт внутреннего объекта не подходит.
+
+| Структура | Только внутри Python | Что передаётся Go |
+| --- | --- | --- |
+| ScoreNote | observation_refs, generated_note_ref | Нота без этих полей; score_note_id, selected_span, атака и связи удержаний сохраняются. |
+| ScoreDraft | selection_ref, note_set_ref, chords_ref, strums_ref, techniques_ref, lyrics_ref, arrangement_ref | score_snapshot без рабочих ссылок; rhythm_ref, ноты, такты и музыкальные позиции сохраняются. |
+| RhythmAnalysis | raw_output_ref, anchors_ref | Карта и выбранная гипотеза по схеме RhythmAnalysis. |
+| ChordEvent, StrumEvent | observation_refs | События без ссылок на рабочие наблюдения, в том числе в annotation_snapshot. |
+| Происхождение | Полная конфигурация, версии и SHA-256 весов, связи входов и выходов | Provenance из §2.1; config_sha256 вычисляется по сохранённой фактической конфигурации. |
+
+Сборщик не изменяет внутренние данные и не перенумеровывает ноты. Публичные ссылки должны вести на сохраняемые документы и файлы, доступные после очистки рабочей папки. Весь итоговый комплект, включая вложенные структуры, проверяется по [JSON Schema](../backend/database/json_schemas/mvp-v2.schema.json). Восстановление связей с наблюдениями требуется только по сохранённым данным исследовательского запуска.
 
 ## 5. Матрица входов и выходов модулей
 
-Таблица описывает рабочие структуры Python. Внутренние ссылки, наблюдения, альтернативы ритма и сырые предсказания действуют только во время обработки. Перед публикацией Python собирает самодостаточный снимок по JSON Schema. В него входят ноты, такты, позиции, аппликатура, аккорды и бой. Связи с рабочими файлами удаляются. Итоговые ссылки перечислены в §8.
+Таблица описывает рабочие структуры Python. В обычном серверном запуске внутренние ссылки, наблюдения, альтернативы ритма и сырые предсказания нужны на время обработки; в исследовательском запуске они сохраняются вместе с результатом. Перед публикацией Python собирает самодостаточный снимок по JSON Schema. В него входят ноты, такты, позиции, аппликатура, аккорды и бой. Связи с рабочими файлами удаляются. Итоговые ссылки перечислены в §8.
 
 
 | stage_name / модуль | Входы: ключ → документ | Выходы: ключ → документ | Следующие потребители |
@@ -315,9 +329,9 @@ ScoreNote в Python и в Tab.content сохраняет один score_note_id;
 | `parent_revision_id` | UUID\|null | Предыдущая редакция при правке. |
 | `rhythm_ref` | Ref | Итоговая карта ритма. |
 | `instrument` | Instrument | Строй отображаемой табулатуры. |
-| `score_snapshot` | ScoreDraft.data | Самодостаточные ноты/паузы/связи. |
+| `score_snapshot` | Публикуемый ScoreDraft | Самодостаточные ноты/паузы/связи без рабочих полей по §4.3. |
 | `assignments`, `unresolved` | Как в FingeringResult | Конкретные позиции и неготовые места. |
-| `annotation_snapshot` | `{chords:Layer<ChordEvent>,strums:Layer<StrumEvent>}` | Подписи без повторного запуска анализа. |
+| `annotation_snapshot` | `{chords:Layer<ChordEvent>,strums:Layer<StrumEvent>}` | Публикуемые события по §4.3, без повторного запуска анализа. |
 | `edit_operation_ids` | UUID[] | Принятые операции. |
 | `content_origin` | transcription\|arrangement | Извлечение или создание музыки. |
 | `evaluation_mask` | EvaluationPermission[] | Допустимые свойства эталона. |
@@ -529,7 +543,7 @@ DatasetRevision.data: `dataset_id:UUID`, `split_revision:string`, `items:{item_i
 
 EvaluationProtocol.data: `protocol_id:UUID`, `version:string`, `metric_names:string[]`, `onset_tolerance_sec:Sec`, `pitch_tolerance_cents:number`, `offset_abs_tolerance_sec:Sec`, `offset_relative_tolerance:number`, `aggregation_unit:work|performer`, `confidence_level:number`, `seed:int`.
 
-ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]`, `experiment_refs:Ref[]`, `per_item:{item_id:UUID,configuration_id:string,metrics:map<string,number|null>,issues:Issue[]}[]`, `comparisons:{baseline_config:string,candidate_config:string,metric:string,delta:number,ci_low:number|null,ci_high:number|null}[]`, `stage_measurements:{experiment_id:UUID,stage_name:string,cold_start:bool,elapsed_sec:Sec,peak_ram_bytes:int|null,peak_vram_bytes:int|null}[]`. Вывод о качестве использует [правила экспериментов](<Альтернативы и эксперименты.md>), а не только демонстрацию нового модуля.
+ExperimentReport.data: `dataset_ref:Ref`, `protocol_ref:Ref`, `config_refs:Ref[]`, `experiment_refs:Ref[]`, `per_item:{item_id:UUID,configuration_id:string,metrics:map<string,number|null>,issues:Issue[]}[]`, `comparisons:{baseline_config:string,candidate_config:string,metric:string,delta:number,ci_low:number|null,ci_high:number|null}[]`, `stage_measurements:{experiment_id:UUID,stage_name:string,cold_start:bool,elapsed_sec:Sec,peak_ram_bytes:int|null,peak_vram_bytes:int|null}[]`. Вывод о качестве использует [правила экспериментов](<Largo-dock/Обработка звука/Альтернативы и эксперименты.md>), а не только демонстрацию нового модуля.
 
 Каждый contract_type получает JSON Schema и валидируемые примеры. Опубликованная схема неизменна. Новые поля получают новую ревизию, потребители объявляют поддержанные версии. Изменение единиц/смысла требует преобразования. Старая строгая схема не считается совместимой с новым полем только из-за его необязательности.
 
