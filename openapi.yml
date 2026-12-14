@@ -35,7 +35,7 @@ info:
     замка в Swagger UI —
 
     публичные (`security: []`); все остальные закрыты по умолчанию. Роль одна:
-    `user`. Внутренние /internal/audio требуют отдельной сервисной авторизации Python.
+    `user`.
 
 
     **Владение ресурсами.** Пользователь видит и изменяет только свои Job, Tab,
@@ -1726,193 +1726,8 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '500':
           $ref: '#/components/responses/InternalError'
-  /documents/{document_id}:
-    parameters:
-    - name: document_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    get:
-      tags:
-      - Tabs
-      operationId: getLinkedDocument
-      summary: Получить связанный музыкальный документ
-      description: Go разрешает document_id через реестр, проверяет связь с доступной пользователю ревизией/Job и разрешённый contract_type. Полные массивы моделей через этот маршрут не выдаются.
-      responses:
-        '200':
-          description: Успешный ответ.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LinkedDocument'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /internal/audio/runs/{run_id}:
-    parameters:
-    - name: run_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    get:
-      tags:
-      - Audio internal
-      operationId: getAudioRun
-      summary: Получить состояние запуска
-      description: Проверка сервисной авторизации и состояния запуска; граф определяет Python.
-      responses:
-        '200':
-          description: Успешный ответ.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RunSnapshot'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      security:
-      - serviceAuth: []
-    servers:
-    - url: /
-      description: Служебные маршруты расположены вне пользовательского префикса /api/v1.
-  /internal/audio/runs/{run_id}/stages/{stage_name}/attempts/{attempt_id}:
-    parameters:
-    - name: run_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    - name: stage_name
-      in: path
-      required: true
-      schema:
-        type: string
-    - name: attempt_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    put:
-      tags:
-      - Audio internal
-      operationId: registerAudioAttempt
-      summary: Зарегистрировать попытку до отправки Celery
-      description: Python назначает attempt_id. Go атомарно сверяет expected_previous_attempt_id с текущей попыткой и state запуска; новая попытка разрешена только после failed/rejected. Повтор того же ID/содержимого возвращает 200; другой payload, активная/принятая предыдущая попытка или завершённый run — 409. Новая запись — 201. При сбое публикации повторно используется та же попытка.
-      responses:
-        '200':
-          description: Успешный ответ.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttemptSnapshot'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '201':
-          description: Успешный ответ.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttemptSnapshot'
-      security:
-      - serviceAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AttemptRegistration'
-    servers:
-    - url: /
-      description: Служебные маршруты расположены вне пользовательского префикса /api/v1.
-  /internal/audio/runs/{run_id}/stages/{stage_name}/attempts/{attempt_id}/decision:
-    parameters:
-    - name: run_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    - name: stage_name
-      in: path
-      required: true
-      schema:
-        type: string
-    - name: attempt_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    get:
-      tags:
-      - Audio internal
-      operationId: getAudioAttemptDecision
-      summary: Прочитать сохранённое решение попытки
-      description: decision=null означает, что известная попытка ещё не получила решение; 404 — только для неизвестной попытки. Python продолжает граф после accepted всех входов.
-      responses:
-        '200':
-          description: Успешный ответ.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttemptSnapshot'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '500':
-          $ref: '#/components/responses/InternalError'
-      security:
-      - serviceAuth: []
-    servers:
-    - url: /
-      description: Служебные маршруты расположены вне пользовательского префикса /api/v1.
 components:
   securitySchemes:
-    serviceAuth:
-      type: http
-      scheme: bearer
-      description: Отдельный сервисный токен Python; пользовательские JWT не принимаются на internal-маршрутах.
     bearerAuth:
       type: http
       scheme: bearer
@@ -3462,8 +3277,6 @@ components:
       - implementation_version
       - code_revision
       - config_sha256
-      - input_refs
-      - model_bundle_ref
       properties:
         producer:
           type: string
@@ -3474,14 +3287,6 @@ components:
         config_sha256:
           type: string
           pattern: ^[0-9a-fA-F]{64}$
-        input_refs:
-          type: array
-          items:
-            $ref: '#/components/schemas/ArtifactRef'
-        model_bundle_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
     ChordEvent:
       type: object
       additionalProperties: false
@@ -3492,7 +3297,6 @@ components:
       - symbol
       - inversion
       - source_part_ids
-      - observation_refs
       - issues
       properties:
         chord_id:
@@ -3513,10 +3317,6 @@ components:
           items:
             type: string
             format: uuid
-        observation_refs:
-          type: array
-          items:
-            $ref: '#/components/schemas/EventRef'
         issues:
           type: array
           items:
@@ -3528,7 +3328,6 @@ components:
       - strum_id
       - source_sec
       - source_part_ids
-      - observation_refs
       - direction
       - muted
       - accented
@@ -3545,10 +3344,6 @@ components:
           items:
             type: string
             format: uuid
-        observation_refs:
-          type: array
-          items:
-            $ref: '#/components/schemas/EventRef'
         direction:
           $ref: '#/components/schemas/DirectionProperty'
         muted:
@@ -3740,8 +3535,6 @@ components:
       additionalProperties: false
       required:
       - score_note_id
-      - observation_refs
-      - generated_note_ref
       - position
       - duration_beats
       - pitch_midi
@@ -3757,14 +3550,6 @@ components:
         score_note_id:
           type: string
           format: uuid
-        observation_refs:
-          type: array
-          items:
-            $ref: '#/components/schemas/EventRef'
-        generated_note_ref:
-          anyOf:
-          - $ref: '#/components/schemas/EventRef'
-          - type: 'null'
         position:
           $ref: '#/components/schemas/ScorePosition'
         duration_beats:
@@ -3827,13 +3612,6 @@ components:
       required:
       - score_revision
       - rhythm_ref
-      - selection_ref
-      - note_set_ref
-      - chords_ref
-      - strums_ref
-      - techniques_ref
-      - lyrics_ref
-      - arrangement_ref
       - measures
       - voices
       - notes
@@ -3848,26 +3626,6 @@ components:
           format: uuid
         rhythm_ref:
           $ref: '#/components/schemas/ArtifactRef'
-        selection_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        note_set_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        chords_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        strums_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        techniques_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        lyrics_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        arrangement_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
         measures:
           type: array
           items:
@@ -4016,7 +3774,6 @@ components:
       - property
       - allowed
       - reason_code
-      - evidence_refs
       properties:
         target:
           $ref: '#/components/schemas/EventRef'
@@ -4033,21 +3790,13 @@ components:
           type: boolean
         reason_code:
           type: string
-        evidence_refs:
-          type: array
-          items:
-            $ref: '#/components/schemas/ArtifactRef'
     TabRevision:
       type: object
       additionalProperties: false
       required:
       - revision_id
       - parent_revision_id
-      - analysis_run_id
-      - score_ref
-      - fingering_ref
       - rhythm_ref
-      - selection_ref
       - instrument
       - score_snapshot
       - assignments
@@ -4068,16 +3817,7 @@ components:
           - type: string
             format: uuid
           - type: 'null'
-        analysis_run_id:
-          type: string
-          format: uuid
-        score_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        fingering_ref:
-          $ref: '#/components/schemas/ArtifactRef'
         rhythm_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        selection_ref:
           $ref: '#/components/schemas/ArtifactRef'
         instrument:
           $ref: '#/components/schemas/Instrument'
@@ -4679,7 +4419,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -4693,11 +4432,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -4710,7 +4444,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -4724,11 +4457,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -4741,7 +4469,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -4755,11 +4482,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -4772,7 +4494,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -4786,11 +4507,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -4803,7 +4519,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -4817,11 +4532,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -5067,64 +4777,13 @@ components:
       type: object
       additionalProperties: false
       required:
-      - request_id
-      - job_id
       - input_asset_ref
-      - config_ref
-      - base_revision_ref
-      - edits_ref
+      - config
       properties:
-        request_id:
-          type: string
-          format: uuid
-        job_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         input_asset_ref:
           $ref: '#/components/schemas/ArtifactRef'
-        config_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        base_revision_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        edits_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-    GuitarPartSelectionDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: GuitarPartSelection
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/GuitarPartSelection'
+        config:
+          $ref: '#/components/schemas/GenerationConfig'
     StartCommand:
       type: object
       additionalProperties: false
@@ -5132,10 +4791,9 @@ components:
       - schema_version
       - command_id
       - job_id
-      - run_id
       - correlation_id
       - created_at
-      - request_ref
+      - request
       properties:
         schema_version:
           const: '1.0'
@@ -5145,121 +4803,14 @@ components:
         job_id:
           type: string
           format: uuid
-        run_id:
-          type: string
-          format: uuid
         correlation_id:
           type: string
           format: uuid
         created_at:
           type: string
           format: date-time
-        request_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-    StageManifest:
-      type: object
-      additionalProperties: false
-      required:
-      - run_id
-      - stage_name
-      - attempt_id
-      - input_fingerprint
-      - inputs
-      - outputs
-      - required_output_names
-      - issues
-      properties:
-        run_id:
-          type: string
-          format: uuid
-        stage_name:
-          type: string
-        attempt_id:
-          type: string
-          format: uuid
-        input_fingerprint:
-          type: string
-          pattern: ^[0-9a-fA-F]{64}$
-        inputs:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/ArtifactRef'
-        outputs:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/ArtifactRef'
-        required_output_names:
-          type: array
-          items:
-            type: string
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/Issue'
-    RunSnapshot:
-      type: object
-      additionalProperties: false
-      required:
-      - run_id
-      - state
-      - request_ref
-      - config_ref
-      - result_manifest_ref
-      - attempts
-      properties:
-        run_id:
-          type: string
-          format: uuid
-        state:
-          enum:
-          - pending
-          - running
-          - completed
-          - failed
-        request_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        config_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        result_manifest_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        attempts:
-          type: array
-          items:
-            $ref: '#/components/schemas/AttemptSnapshot'
-      description: attempts содержит только актуальную попытку каждой стадии; история хранится отдельно в analysis_attempts.
-    StageResultDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: StageResult
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/StageResult'
+        request:
+          $ref: '#/components/schemas/GenerationRequest'
     DisplayMappingDocument:
       type: object
       additionalProperties: false
@@ -5268,7 +4819,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -5282,188 +4832,10 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
           $ref: '#/components/schemas/DisplayMapping'
-    StageManifestDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: StageManifest
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/StageManifest'
-    AttemptSnapshot:
-      type: object
-      additionalProperties: false
-      required:
-      - attempt_id
-      - stage_name
-      - input_fingerprint
-      - state
-      - result_ref
-      - manifest_ref
-      - decision
-      - reason_code
-      properties:
-        attempt_id:
-          type: string
-          format: uuid
-        stage_name:
-          type: string
-        input_fingerprint:
-          type: string
-          pattern: ^[0-9a-fA-F]{64}$
-        state:
-          enum:
-          - pending
-          - running
-          - proposed
-          - accepted
-          - rejected
-          - failed
-        result_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        manifest_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        decision:
-          anyOf:
-          - enum:
-            - accepted
-            - rejected
-          - type: 'null'
-        reason_code:
-          anyOf:
-          - type: string
-          - type: 'null'
-    StageResult:
-      type: object
-      additionalProperties: false
-      required:
-      - run_id
-      - attempt_id
-      - stage_name
-      - input_fingerprint
-      - state
-      - manifest_ref
-      - issues
-      - error
-      - started_at
-      - finished_at
-      properties:
-        run_id:
-          type: string
-          format: uuid
-        attempt_id:
-          type: string
-          format: uuid
-        stage_name:
-          type: string
-        input_fingerprint:
-          type: string
-          pattern: ^[0-9a-fA-F]{64}$
-        state:
-          enum:
-          - succeeded
-          - needs_review
-          - failed
-        manifest_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/Issue'
-        error:
-          anyOf:
-          - $ref: '#/components/schemas/ProcessingError'
-          - type: 'null'
-        started_at:
-          type: string
-          format: date-time
-        finished_at:
-          type: string
-          format: date-time
-      allOf:
-      - if:
-          properties:
-            state:
-              const: failed
-        then:
-          properties:
-            error:
-              $ref: '#/components/schemas/ProcessingError'
-        else:
-          properties:
-            manifest_ref:
-              $ref: '#/components/schemas/ArtifactRef'
-            error:
-              type: 'null'
-    GenerationConfigDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: GenerationConfig
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/GenerationConfig'
     AudioAssetDocument:
       type: object
       additionalProperties: false
@@ -5472,7 +4844,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -5486,11 +4857,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -5503,8 +4869,6 @@ components:
       - source_asset_id
       - selected_hypothesis_id
       - hypotheses
-      - raw_output_ref
-      - anchors_ref
       properties:
         rhythm_revision:
           type: string
@@ -5513,31 +4877,21 @@ components:
           type: string
           format: uuid
         selected_hypothesis_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
+          type: string
+          format: uuid
         hypotheses:
           type: array
           items:
             $ref: '#/components/schemas/RhythmHypothesis'
-        raw_output_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        anchors_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
+          minItems: 1
+          maxItems: 1
     GenerationConfig:
       type: object
       additionalProperties: false
       required:
       - pipeline_profile
-      - graph_version
       - input_mode
       - instrument
-      - stage_configs
       - required_outputs
       - limits
       properties:
@@ -5546,18 +4900,12 @@ components:
           - baseline_solo
           - mvp_solo
           - mvp_mix
-        graph_version:
-          type: string
         input_mode:
           enum:
           - solo
           - mix
         instrument:
           $ref: '#/components/schemas/Instrument'
-        stage_configs:
-          type: array
-          items:
-            $ref: '#/components/schemas/StageConfig'
         required_outputs:
           type: array
           items:
@@ -5568,7 +4916,6 @@ components:
           required:
           - max_duration_sec
           - max_file_bytes
-          - stage_timeout_sec
           properties:
             max_duration_sec:
               type: number
@@ -5576,11 +4923,6 @@ components:
             max_file_bytes:
               type: integer
               minimum: 1
-            stage_timeout_sec:
-              type: object
-              additionalProperties:
-                type: number
-                exclusiveMinimum: 0
       allOf:
       - if:
           properties:
@@ -5639,74 +4981,6 @@ components:
           - unchecked
           - valid
           - invalid
-    StageDecision:
-      type: object
-      additionalProperties: false
-      required:
-      - command_id
-      - job_id
-      - run_id
-      - stage_name
-      - attempt_id
-      - manifest_ref
-      - decision
-      - reason_code
-      properties:
-        command_id:
-          type: string
-          format: uuid
-        job_id:
-          type: string
-          format: uuid
-        run_id:
-          type: string
-          format: uuid
-        stage_name:
-          type: string
-        attempt_id:
-          type: string
-          format: uuid
-        manifest_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        decision:
-          enum:
-          - accepted
-          - rejected
-        reason_code:
-          anyOf:
-          - type: string
-          - type: 'null'
-    SourceAnalysisDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: SourceAnalysis
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/SourceAnalysis'
     RhythmHypothesis:
       type: object
       additionalProperties: false
@@ -5831,47 +5105,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Issue'
-    AttemptRegistration:
-      type: object
-      additionalProperties: false
-      required:
-      - input_fingerprint
-      - expected_previous_attempt_id
-      properties:
-        input_fingerprint:
-          type: string
-          pattern: ^[0-9a-fA-F]{64}$
-        expected_previous_attempt_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-    SelectedObservation:
-      type: object
-      additionalProperties: false
-      required:
-      - observation
-      - source_part_id
-      - selected_span
-      - attack_included
-      - review_required
-      - excluded_properties
-      properties:
-        observation:
-          $ref: '#/components/schemas/EventRef'
-        source_part_id:
-          type: string
-          format: uuid
-        selected_span:
-          $ref: '#/components/schemas/SourceSpan'
-        attack_included:
-          type: boolean
-        review_required:
-          type: boolean
-        excluded_properties:
-          type: array
-          items:
-            type: string
     RhythmAnalysisDocument:
       type: object
       additionalProperties: false
@@ -5880,7 +5113,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -5894,174 +5126,10 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
           $ref: '#/components/schemas/RhythmAnalysis'
-    GuitarPartSelection:
-      type: object
-      additionalProperties: false
-      required:
-      - selection_revision
-      - source_analysis_ref
-      - note_set_ref
-      - primary_part_id
-      - method
-      - policy_version
-      - primary_candidates
-      - primary_ambiguous
-      - selected_intervals
-      - included
-      - excluded
-      - switches
-      - issues
-      properties:
-        selection_revision:
-          type: string
-          format: uuid
-        source_analysis_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        note_set_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        primary_part_id:
-          type: string
-          format: uuid
-        method:
-          enum:
-          - single_source
-          - auto_activity
-        policy_version:
-          type: string
-        primary_candidates:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - source_part_id
-            - active_duration_sec
-            - unknown_duration_sec
-            properties:
-              source_part_id:
-                type: string
-                format: uuid
-              active_duration_sec:
-                type: number
-                minimum: 0
-              unknown_duration_sec:
-                type: number
-                minimum: 0
-        primary_ambiguous:
-          type: boolean
-        selected_intervals:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - span
-            - source_part_id
-            - review_required
-            properties:
-              span:
-                $ref: '#/components/schemas/SourceSpan'
-              source_part_id:
-                type: string
-                format: uuid
-              review_required:
-                type: boolean
-        included:
-          type: array
-          items:
-            $ref: '#/components/schemas/SelectedObservation'
-        excluded:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - observation
-            - reason_code
-            properties:
-              observation:
-                $ref: '#/components/schemas/EventRef'
-              reason_code:
-                type: string
-        switches:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - source_sec
-            - from_part_id
-            - to_part_id
-            - review_required
-            properties:
-              source_sec:
-                type: number
-              from_part_id:
-                type: string
-                format: uuid
-              to_part_id:
-                type: string
-                format: uuid
-              review_required:
-                type: boolean
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/Issue'
-    SourcePart:
-      type: object
-      additionalProperties: false
-      required:
-      - source_part_id
-      - instrument
-      - stem_ids
-      - activity
-      - identity_confidence
-      properties:
-        source_part_id:
-          type: string
-          format: uuid
-        instrument:
-          $ref: '#/components/schemas/StringProperty'
-        stem_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        activity:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - span
-            - state
-            - confidence
-            properties:
-              span:
-                $ref: '#/components/schemas/SourceSpan'
-              state:
-                enum:
-                - active
-                - inactive
-                - unknown
-              confidence:
-                anyOf:
-                - $ref: '#/components/schemas/Confidence'
-                - type: 'null'
-        identity_confidence:
-          anyOf:
-          - $ref: '#/components/schemas/Confidence'
-          - type: 'null'
     ExportBundle:
       type: object
       additionalProperties: false
@@ -6120,32 +5188,6 @@ components:
           $ref: '#/components/schemas/ArtifactRef'
         exporter_version:
           type: string
-    StageConfig:
-      type: object
-      additionalProperties: false
-      required:
-      - stage_name
-      - implementation
-      - implementation_version
-      - model_bundle_ref
-      - parameters_contract
-      - parameters
-      properties:
-        stage_name:
-          type: string
-        implementation:
-          type: string
-        implementation_version:
-          type: string
-        model_bundle_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        parameters_contract:
-          type: string
-        parameters:
-          type: object
-          description: Закрытая схема выбранного адаптера из parameters_contract; дополнительно проверяется Python до регистрации стадий.
     DisplayMapping:
       type: object
       additionalProperties: false
@@ -6178,16 +5220,11 @@ components:
             additionalProperties: false
             required:
             - score_note_id
-            - observation_refs
             - external_address
             properties:
               score_note_id:
                 type: string
                 format: uuid
-              observation_refs:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EventRef'
               external_address:
                 type: string
     ExportBundleDocument:
@@ -6198,7 +5235,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -6212,11 +5248,6 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
@@ -6337,49 +5368,6 @@ components:
           type: array
           items:
             type: string
-    SourceAnalysis:
-      type: object
-      additionalProperties: false
-      required:
-      - source_asset_id
-      - method
-      - stems
-      - parts
-      - issues
-      properties:
-        source_asset_id:
-          type: string
-          format: uuid
-        method:
-          enum:
-          - declared_single_source
-          - separated
-          - direct_transcription
-        stems:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - stem_id
-            - instrument_class
-            - audio_asset_ref
-            properties:
-              stem_id:
-                type: string
-                format: uuid
-              instrument_class:
-                type: string
-              audio_asset_ref:
-                $ref: '#/components/schemas/ArtifactRef'
-        parts:
-          type: array
-          items:
-            $ref: '#/components/schemas/SourcePart'
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/Issue'
     ValidationReportDocument:
       type: object
       additionalProperties: false
@@ -6388,7 +5376,6 @@ components:
       - schema_version
       - document_id
       - created_at
-      - run_id
       - provenance
       - data
       properties:
@@ -6402,46 +5389,10 @@ components:
         created_at:
           type: string
           format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
         provenance:
           $ref: '#/components/schemas/Provenance'
         data:
           $ref: '#/components/schemas/ValidationReport'
-    GenerationRequestDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: GenerationRequest
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/GenerationRequest'
     AnalysisEvent:
       type: object
       additionalProperties: false
@@ -6449,16 +5400,9 @@ components:
       - schema_version
       - event_id
       - job_id
-      - run_id
       - correlation_id
       - event_type
-      - stage_name
-      - attempt_id
-      - stage_sequence
       - created_at
-      - stage_result_ref
-      - result_manifest_ref
-      - error
       properties:
         schema_version:
           const: '1.0'
@@ -6466,9 +5410,6 @@ components:
           type: string
           format: uuid
         job_id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         correlation_id:
@@ -6479,433 +5420,69 @@ components:
           - progress
           - completed
           - failed
-        stage_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-        attempt_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        stage_sequence:
+        created_at:
+          type: string
+          format: date-time
+        progress:
           type: integer
           minimum: 0
-        created_at:
+          maximum: 99
+        stage:
           type: string
-          format: date-time
-        stage_result_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        result_manifest_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        error:
-          anyOf:
-          - $ref: '#/components/schemas/ProcessingError'
-          - type: 'null'
-      allOf:
-      - if:
-          properties:
-            stage_name:
-              type: string
-          required:
-          - stage_name
-        then:
-          properties:
-            attempt_id:
-              type: string
-              format: uuid
+          minLength: 1
+        tab_ref:
           allOf:
-          - if:
-              properties:
-                event_type:
-                  enum:
-                  - completed
-                  - failed
-            then:
-              properties:
-                stage_result_ref:
-                  $ref: '#/components/schemas/ArtifactRef'
-        else:
-          properties:
-            attempt_id:
-              type: 'null'
-          allOf:
-          - if:
-              properties:
-                event_type:
-                  const: completed
-            then:
-              properties:
-                result_manifest_ref:
-                  $ref: '#/components/schemas/ArtifactRef'
-      - if:
-          properties:
-            event_type:
-              const: failed
-        then:
-          properties:
-            error:
-              $ref: '#/components/schemas/ProcessingError'
-    LinkedDocument:
-      oneOf:
-      - $ref: '#/components/schemas/TabRevisionDocument'
-      - $ref: '#/components/schemas/RhythmAnalysisDocument'
-      - $ref: '#/components/schemas/SourceAnalysisDocument'
-      - $ref: '#/components/schemas/GuitarPartSelectionDocument'
-      - $ref: '#/components/schemas/ChordAnalysisDocument'
-      - $ref: '#/components/schemas/StrumAnalysisDocument'
-      - $ref: '#/components/schemas/DisplayMappingDocument'
-      - $ref: '#/components/schemas/ExportBundleDocument'
-      - $ref: '#/components/schemas/ValidationReportDocument'
-      - $ref: '#/components/schemas/AudioAssetDocument'
-      - $ref: '#/components/schemas/NoteObservationSetDocument'
-      - $ref: '#/components/schemas/NoteChangeSetDocument'
-    NoteObservation:
-      type: object
-      additionalProperties: false
-      required:
-      - observation_id
-      - source_start_sec
-      - source_end_sec
-      - pitch_midi
-      - pitch_offset_cents
-      - confidence
-      - source_candidates
-      - roles
-      - pitch_contour_ref
-      - model_velocity
-      - predecessors
-      properties:
-        observation_id:
-          type: string
-          format: uuid
-        source_start_sec:
-          type: number
-        source_end_sec:
-          type: number
-        pitch_midi:
-          type: integer
-          minimum: 0
-          maximum: 127
-        pitch_offset_cents:
-          anyOf:
-          - type: number
-          - type: 'null'
-        confidence:
-          anyOf:
-          - $ref: '#/components/schemas/Confidence'
-          - type: 'null'
-        source_candidates:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - source_part_id
-            - confidence
-            properties:
-              source_part_id:
-                type: string
-                format: uuid
-              confidence:
-                anyOf:
-                - $ref: '#/components/schemas/Confidence'
-                - type: 'null'
-        roles:
-          type: array
-          items:
-            type: string
-        pitch_contour_ref:
-          anyOf:
           - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        model_velocity:
-          anyOf:
-          - type: number
-          - type: 'null'
-        predecessors:
+          - properties:
+              contract_type:
+                const: TabRevision
+        artifacts:
           type: array
           items:
-            $ref: '#/components/schemas/EventRef'
-    NoteChangeSet:
-      type: object
-      additionalProperties: false
-      required:
-      - parent_set_ref
-      - result_set_ref
-      - changes
-      properties:
-        parent_set_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        result_set_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        changes:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - change_id
-            - action
-            - before
-            - after
-            - reason_code
-            properties:
-              change_id:
-                type: string
-                format: uuid
-              action:
-                enum:
-                - insert
-                - drop
-                - move
-                - merge
-                - split
-              before:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EventRef'
-              after:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EventRef'
-              reason_code:
-                type: string
-    NoteObservationSetDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: NoteObservationSet
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/NoteObservationSet'
-    NoteObservationSet:
-      type: object
-      additionalProperties: false
-      required:
-      - source_asset_id
-      - source_analysis_ref
-      - variant
-      - notes
-      - model_output_ref
-      - parent_set_ref
-      properties:
-        source_asset_id:
-          type: string
-          format: uuid
-        source_analysis_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        variant:
-          enum:
-          - raw
-          - processed
-          - reference
-        notes:
-          $ref: '#/components/schemas/NoteLayer'
-        model_output_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-        parent_set_ref:
-          anyOf:
-          - $ref: '#/components/schemas/ArtifactRef'
-          - type: 'null'
-    NoteChangeSetDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: NoteChangeSet
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/NoteChangeSet'
-    NoteLayer:
-      type: object
-      additionalProperties: false
-      required:
-      - availability
-      - coverage
-      - events
-      - issues
-      properties:
-        availability:
-          enum:
-          - available
-          - not_run
-          - unsupported
-          - failed
-        coverage:
-          type: array
-          items:
-            $ref: '#/components/schemas/SourceSpan'
-        events:
-          anyOf:
-          - type: array
-            items:
-              $ref: '#/components/schemas/NoteObservation'
-          - type: 'null'
-        issues:
-          type: array
-          items:
-            $ref: '#/components/schemas/Issue'
-      allOf:
-      - if:
-          properties:
-            availability:
-              const: available
-        then:
-          properties:
-            events:
-              type: array
-              items:
-                $ref: '#/components/schemas/NoteObservation'
-        else:
-          properties:
-            events:
-              type: 'null'
-    ScoreDraftDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: ScoreDraft
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/ScoreDraft'
-    RunManifest:
-      type: object
-      additionalProperties: false
-      required:
-      - run_id
-      - config_ref
-      - stages
-      - outputs
-      properties:
-        run_id:
-          type: string
-          format: uuid
-        config_ref:
-          $ref: '#/components/schemas/ArtifactRef'
-        stages:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - stage_name
-            - attempt_id
-            - manifest_ref
-            properties:
-              stage_name:
-                type: string
-              attempt_id:
-                type: string
-                format: uuid
-              manifest_ref:
-                $ref: '#/components/schemas/ArtifactRef'
-        outputs:
-          type: object
-          additionalProperties:
             $ref: '#/components/schemas/ArtifactRef'
-    RunManifestDocument:
-      type: object
-      additionalProperties: false
-      required:
-      - contract_type
-      - schema_version
-      - document_id
-      - created_at
-      - run_id
-      - provenance
-      - data
-      properties:
-        contract_type:
-          const: RunManifest
-        schema_version:
-          const: '1.0'
-        document_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        run_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-        provenance:
-          $ref: '#/components/schemas/Provenance'
-        data:
-          $ref: '#/components/schemas/RunManifest'
+          minItems: 2
+          uniqueItems: true
+          allOf:
+          - contains:
+              type: object
+              required:
+              - contract_type
+              properties:
+                contract_type:
+                  const: RhythmAnalysis
+          - contains:
+              type: object
+              required:
+              - contract_type
+              properties:
+                contract_type:
+                  const: ValidationReport
+        error:
+          $ref: '#/components/schemas/ProcessingError'
+      oneOf:
+      - properties:
+          event_type:
+            const: progress
+          artifacts: false
+          error: false
+          tab_ref: false
+        required:
+        - progress
+      - properties:
+          event_type:
+            const: completed
+          error: false
+          progress: false
+          stage: false
+        required:
+        - tab_ref
+        - artifacts
+      - properties:
+          event_type:
+            const: failed
+          artifacts: false
+          progress: false
+          stage: false
+          tab_ref: false
+        required:
+        - error

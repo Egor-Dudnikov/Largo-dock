@@ -1,6 +1,6 @@
 # Largo — Контракты JSONB (MVP)
 
-Python формирует музыкальные документы, браузер — события и отчёты тренировки. Go проверяет структуру, связи и принадлежность данных перед сохранением. Основное описание полей — [ML-соглашение](<../../Обработка звука/local/Предварительное соглашение контрактов MVP.md>).
+Python формирует музыкальные документы, браузер — события и отчёты тренировки. Go проверяет структуру, связи и принадлежность данных перед сохранением. Основное описание полей — [ML-соглашение](<../../Обработка звука/Предварительное соглашение контрактов MVP.md>).
 
 ## Схемы и версии
 
@@ -22,9 +22,9 @@ Python формирует музыкальные документы, брауз�
 
 `Tab` — оболочка Go с пользовательскими метаданными, `revision_id` и `content:Document<TabRevision>`. В API `schema_version` — строковая версия этого документа; числовой столбец прежней БД не является её копией. `tab_id` не добавляется в неизменяемый музыкальный документ Python.
 
-В `content.data` сохраняются `revision_id`, `parent_revision_id`, `analysis_run_id`, ссылки на источники, `instrument`, `score_snapshot`, `assignments`, `unresolved`, `annotation_snapshot`, `edit_operation_ids`, `content_origin`, `evaluation_mask`, `structural_state`, `review_state`, `validation_ref`.
+В `content.data` сохраняются `revision_id`, `parent_revision_id`, `rhythm_ref`, `instrument`, `score_snapshot`, `assignments`, `unresolved`, `annotation_snapshot`, `edit_operation_ids`, `content_origin`, `evaluation_mask`, `structural_state`, `review_state`, `validation_ref`.
 
-`score_snapshot` содержит точные дроби Beat, такты с фактической длиной, голоса, ноты, паузы и связи удержаний. `score_note_id` сохраняет UUID исходной ScoreNote. Назначения струн хранятся отдельно: нота без найденного лада остаётся в записи, а причина — в `unresolved`. Обязательных одиночных `role` и числовой `confidence` у ScoreNote нет; исходные роли и оценки доступны через `observation_refs`.
+`score_snapshot` содержит точные дроби Beat, такты с фактической длиной, голоса, ноты, паузы и связи удержаний. `score_note_id` сохраняет UUID исходной ScoreNote. Назначения струн хранятся отдельно: нота без найденного лада остаётся в записи, а причина — в `unresolved`. Обязательных одиночных `role` и числовой `confidence` у ScoreNote нет. Исходные наблюдения остаются в Python.
 
 Снимок неизменяемый уже в MVP; редактор и ручные правки — post-MVP. Новая автоматическая генерация получает новую ревизию, предыдущий эталон тренировок сохраняется.
 
@@ -44,7 +44,7 @@ Python формирует музыкальные документы, брауз�
 
 `Tab.rhythm_ref` совпадает с `content.data.rhythm_ref` и указывает на неизменяемый Document\<RhythmAnalysis>. Источник синхронизации — выбранные `time_map`, `meter_segments` и покрытие; единого BPM нет. Недоступность пригодной карты блокирует временную оценку с объяснением.
 
-ArtifactRef и публичный Artifact используют `artifact_id`, `artifact_type`, `content_type`; `artifacts.id` хранит UUID и полный Ref; `job_artifacts.id` — тот же UUID опубликованной проекции, `storage.object_key` соответствует object_key. `contract_type` отдельно определяет схему содержимого. Подписанный URL не сохраняется в документе; Go выдаёт его после проверки доступа.
+Полный ArtifactRef хранится в job_artifacts.ref. Его artifact_id совпадает с job_artifacts.id. Для старых строк ref допускает NULL. Оригинал принадлежит jobs.audio_object_key.
 
 ## Сессия и передача результатов
 
@@ -77,20 +77,20 @@ SegmentResults содержит область и такие же агрегат
 
 ## Хранение и переход со старой БД
 
-Целевое хранение: `tabs` — пользовательские метаданные и указатель принятой ревизии, `tab_revisions.content` — Document\<TabRevision>; `training_sessions` — владелец, ID и финальный Document\<TrainingSession>; `training_reports.content` — Document\<TrainingReport>. Принятые пакеты и номера подтверждения сохраняются Go так, чтобы восстанавливать журнал и безопасно повторять передачу. MinIO хранит документы стадий и экспорты по ArtifactRef. Точные индексы и таблицы журналов определяются при миграции.
+Целевое хранение: `tabs` — пользовательские метаданные и указатель принятой ревизии, `tab_revisions.content` — Document\<TabRevision>; `training_sessions` — владелец, ID и финальный Document\<TrainingSession>; `training_reports.content` — Document\<TrainingReport>. Принятые пакеты и номера подтверждения сохраняются Go так, чтобы восстанавливать журнал и безопасно повторять передачу. MinIO хранит готовые документы и экспорты по ArtifactRef. Точные индексы и таблицы журналов определяются при миграции.
 
 Для генератора, файлов и ревизий подготовлена миграция 000003, не применённая к БД. Старые Tab v1 читаются по старым схемам, новые ссылаются на tab_revisions. Хранение тренировок пока остаётся прежним и требует отдельной миграции. Нельзя записывать новый отчёт в старое обязательное note_results или подставлять 0 в accuracy NOT NULL. Нужны хранение ревизий/отчётов, снимка сессии и пакетов, а также устранение этих старых ограничений для нового формата. Применённые миграции и старые данные не переписываются.
 
-Общие положительные и отрицательные примеры: [audio-contracts-v2.json](json_schemas/examples/audio-contracts-v2.json); каждый case задаёт definition, valid и payload. Они проверяют форму данных, а не заменяют интеграционные тесты ссылок, SHA-256, CAS и повторной доставки.
+Общие положительные и отрицательные примеры: [audio-contracts-v2.json](json_schemas/examples/audio-contracts-v2.json); каждый case задаёт definition, valid и payload. Они проверяют форму данных, а не заменяют интеграционные тесты ссылок, SHA-256 и повторной доставки.
 
 До интеграции Go должен проверять не только JSON Schema, но и ссылки между документами, точные дроби и границы тактов, аппликатуру, маску оценки, последовательность событий, формулы и принадлежность данных. Frontend не является доверенной границей проверки.
 
-## Входы генератора, попытки и результат плеера
+## Входы и результаты генератора
 
-Дополнены нормативные определения AudioAsset, GenerationConfig, GenerationRequest, SourceAnalysis, GuitarPartSelection, NoteObservationSet, NoteChangeSet, RhythmAnalysis, ValidationReport, ExportBundle, DisplayMapping и их Document-оболочки. contract_type совпадает с названием структуры. Публичный выбор источника не принимается: select сам определяет основную гитару, сохраняет policy_version, primary_candidates и primary_ambiguous. Unknown не считается паузой; длительность не означает музыкальную значимость.
+StartCommand содержит job_id и request с исходником и профилем. Стадии, выбор гитары и временные файлы принадлежат Python. RhythmAnalysis содержит одну выбранную гипотезу. Go проверяет совпадение selected_hypothesis_id с её ID.
 
-StartCommand, AnalysisEvent, StageDecision и внутренние RunSnapshot/AttemptRegistration/AttemptSnapshot используют тот же набор схем. Перед Celery Go регистрирует попытку, сравнивая expected_previous_attempt_id; дубликат с тем же содержимым безопасен, конфликт — 409. Решение сохраняется с inbox/outbox. Состояние и решения читаются через внутренний сервисный API из OpenAPI.
+AnalysisEvent передаёт прогресс, ссылку на готовую версию со списком конечных файлов или ошибку. Примеры находятся в [audio-contracts-v2.json](json_schemas/examples/audio-contracts-v2.json).
 
-PlaybackBundle содержит revision, rhythm, display_mapping, audio_items с Document<AudioAsset> и source_part_ids, downloads и available_modes. Экспорты выдаются как Document<ExportBundle>; обязательный MusicXML и mapping должны быть приняты перед готовностью результата. Дополнительный экспорт может быть unsupported/failed с losses. Go проверяет совпадение revision_id, исходника, Ref и хешей между всеми компонентами. GET /documents/{document_id} выдаёт только разрешённые документы с проверенной связью с ресурсом пользователя; большие ModelOutput не входят в этот ответ.
+PlaybackBundle содержит revision, rhythm, display_mapping, audio_items, downloads и available_modes. Для экспорта проверяются ExportBundle, MusicXML и DisplayMapping. Go сверяет revision_id и ссылки с файлами этой Job.
 
-Целевое хранение генератора задаёт 000003: analysis_runs, analysis_stages, analysis_attempts, artifacts, artifact_links, tab_revisions и tabs.current_revision_id. Новые Tab имеют backend schema_version=2 и content=NULL; полная строковая версия музыкального документа остаётся 1.0 в tab_revisions.content. Старые content/tuning остаются для v1. Go возвращает API schema_version из принятого Document, а не из числовой колонки. Неизменяемость ревизий и согласованность полиморфных artifact_links проверяются Go; новые ссылки создаются только на active-файлы. Очистка переводит файл в deleting под той же блокировкой, что проверка/добавление ссылок. Правила удержания — MinIO_Lifecycle.
+Миграция 000003 добавляет tab_revisions и tabs.current_revision_id. Новые Tab имеют schema_version=2 и content=NULL. Версия музыкального документа остаётся строкой 1.0 в tab_revisions.content. Старые content/tuning сохраняются для v1. Go возвращает версию из документа.

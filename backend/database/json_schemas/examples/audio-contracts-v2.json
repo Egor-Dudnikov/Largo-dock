@@ -1,5 +1,5 @@
 {
-  "description": "Общие структурные примеры для валидаторов Go/Python.",
+  "description": "Примеры сообщений и музыкальных структур. UUID, размеры и хеши условные.",
   "cases": [
     {
       "name": "start_command",
@@ -9,22 +9,46 @@
         "schema_version": "1.0",
         "command_id": "11111111-1111-4111-8111-111111111111",
         "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
         "correlation_id": "11111111-1111-4111-8111-111111111111",
         "created_at": "2026-12-13T10:00:00Z",
-        "request_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "originals/source.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 20
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport"
+            ],
+            "limits": {
+              "max_duration_sec": 300,
+              "max_file_bytes": 30000000
+            }
           }
         }
       }
@@ -34,69 +58,51 @@
       "definition": "StartCommand",
       "valid": false,
       "payload": {
-        "schema_version": "9.0",
+        "schema_version": "0.1",
         "command_id": "11111111-1111-4111-8111-111111111111",
         "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
         "correlation_id": "11111111-1111-4111-8111-111111111111",
         "created_at": "2026-12-13T10:00:00Z",
-        "request_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "originals/source.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 20
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport"
+            ],
+            "limits": {
+              "max_duration_sec": 300,
+              "max_file_bytes": 30000000
+            }
           }
         }
-      }
-    },
-    {
-      "name": "attempt_first",
-      "definition": "AttemptRegistration",
-      "valid": true,
-      "payload": {
-        "input_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
-        "expected_previous_attempt_id": null
-      }
-    },
-    {
-      "name": "attempt_retry",
-      "definition": "AttemptRegistration",
-      "valid": true,
-      "payload": {
-        "input_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
-        "expected_previous_attempt_id": "22222222-2222-4222-8222-222222222222"
-      }
-    },
-    {
-      "name": "attempt_invalid_hash",
-      "definition": "AttemptRegistration",
-      "valid": false,
-      "payload": {
-        "input_fingerprint": "bad",
-        "expected_previous_attempt_id": null
-      }
-    },
-    {
-      "name": "attempt_pending_decision",
-      "definition": "AttemptSnapshot",
-      "valid": true,
-      "payload": {
-        "attempt_id": "11111111-1111-4111-8111-111111111111",
-        "stage_name": "rhythm",
-        "input_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
-        "state": "pending",
-        "result_ref": null,
-        "manifest_ref": null,
-        "decision": null,
-        "reason_code": null
       }
     },
     {
@@ -109,7 +115,6 @@
         "source_part_ids": [
           "22222222-2222-4222-8222-222222222222"
         ],
-        "observation_refs": [],
         "direction": {
           "state": "unknown",
           "value": null,
@@ -143,7 +148,6 @@
         "source_part_ids": [
           "22222222-2222-4222-8222-222222222222"
         ],
-        "observation_refs": [],
         "direction": {
           "state": "unknown",
           "value": "down",
@@ -219,114 +223,6 @@
       }
     },
     {
-      "name": "automatic_selection",
-      "definition": "GuitarPartSelection",
-      "valid": true,
-      "payload": {
-        "selection_revision": "11111111-1111-4111-8111-111111111111",
-        "source_analysis_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "note_set_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "primary_part_id": "22222222-2222-4222-8222-222222222222",
-        "method": "auto_activity",
-        "policy_version": "auto_activity_v1",
-        "primary_candidates": [
-          {
-            "source_part_id": "22222222-2222-4222-8222-222222222222",
-            "active_duration_sec": 12,
-            "unknown_duration_sec": 1
-          }
-        ],
-        "primary_ambiguous": false,
-        "selected_intervals": [],
-        "included": [],
-        "excluded": [],
-        "switches": [],
-        "issues": []
-      }
-    },
-    {
-      "name": "manual_selection_rejected",
-      "definition": "GuitarPartSelection",
-      "valid": false,
-      "payload": {
-        "selection_revision": "11111111-1111-4111-8111-111111111111",
-        "source_analysis_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "note_set_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "primary_part_id": "22222222-2222-4222-8222-222222222222",
-        "method": "manual",
-        "policy_version": "auto_activity_v1",
-        "primary_candidates": [
-          {
-            "source_part_id": "22222222-2222-4222-8222-222222222222",
-            "active_duration_sec": 12,
-            "unknown_duration_sec": 1
-          }
-        ],
-        "primary_ambiguous": false,
-        "selected_intervals": [],
-        "included": [],
-        "excluded": [],
-        "switches": [],
-        "issues": []
-      }
-    },
-    {
       "name": "exact_triplet",
       "definition": "Beat",
       "valid": true,
@@ -350,8 +246,6 @@
       "valid": true,
       "payload": {
         "score_note_id": "11111111-1111-4111-8111-111111111111",
-        "observation_refs": [],
-        "generated_note_ref": null,
         "position": {
           "measure_id": "11111111-1111-4111-8111-111111111111",
           "voice_id": "22222222-2222-4222-8222-222222222222",
@@ -394,146 +288,305 @@
       }
     },
     {
-      "name": "stage_completed",
+      "name": "progress",
       "definition": "AnalysisEvent",
       "valid": true,
       "payload": {
         "schema_version": "1.0",
-        "event_id": "11111111-1111-4111-8111-111111111111",
         "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
         "correlation_id": "11111111-1111-4111-8111-111111111111",
-        "event_type": "completed",
-        "stage_name": "rhythm",
-        "attempt_id": "22222222-2222-4222-8222-222222222222",
-        "stage_sequence": 1,
-        "created_at": "2026-12-13T10:01:00Z",
-        "stage_result_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "result_manifest_ref": null,
-        "error": null
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress",
+        "progress": 45,
+        "stage": "transcription"
       }
     },
     {
-      "name": "stage_completed_missing_attempt",
+      "name": "progress_without_payload",
       "definition": "AnalysisEvent",
       "valid": false,
       "payload": {
         "schema_version": "1.0",
-        "event_id": "11111111-1111-4111-8111-111111111111",
         "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
         "correlation_id": "11111111-1111-4111-8111-111111111111",
-        "event_type": "completed",
-        "stage_name": "rhythm",
-        "attempt_id": null,
-        "stage_sequence": 1,
-        "created_at": "2026-12-13T10:01:00Z",
-        "stage_result_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "result_manifest_ref": null,
-        "error": null
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress"
       }
     },
     {
-      "name": "run_completed",
-      "definition": "AnalysisEvent",
-      "valid": true,
-      "payload": {
-        "schema_version": "1.0",
-        "event_id": "11111111-1111-4111-8111-111111111111",
-        "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
-        "correlation_id": "11111111-1111-4111-8111-111111111111",
-        "event_type": "completed",
-        "stage_name": null,
-        "attempt_id": null,
-        "stage_sequence": 1,
-        "created_at": "2026-12-13T10:01:00Z",
-        "stage_result_ref": null,
-        "result_manifest_ref": {
-          "artifact_id": "11111111-1111-4111-8111-111111111111",
-          "document_id": "22222222-2222-4222-8222-222222222222",
-          "artifact_type": "request",
-          "content_type": "application/json",
-          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "size_bytes": 1,
-          "contract_type": "GenerationRequest",
-          "schema_version": "1.0",
-          "storage": {
-            "backend": "minio",
-            "space": "artifacts",
-            "object_key": "runs/11111111-1111-4111-8111-111111111111/request.json"
-          }
-        },
-        "error": null
-      }
-    },
-    {
-      "name": "run_completed_missing_manifest",
+      "name": "progress_mixed",
       "definition": "AnalysisEvent",
       "valid": false,
       "payload": {
         "schema_version": "1.0",
-        "event_id": "11111111-1111-4111-8111-111111111111",
         "job_id": "11111111-1111-4111-8111-111111111111",
-        "run_id": "11111111-1111-4111-8111-111111111111",
         "correlation_id": "11111111-1111-4111-8111-111111111111",
-        "event_type": "completed",
-        "stage_name": null,
-        "attempt_id": null,
-        "stage_sequence": 1,
-        "created_at": "2026-12-13T10:01:00Z",
-        "stage_result_ref": null,
-        "result_manifest_ref": null,
-        "error": null
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress",
+        "progress": 45,
+        "stage": "transcription",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        }
       }
     },
     {
-      "name": "stage_result_failed_no_manifest",
-      "definition": "StageResult",
+      "name": "completed",
+      "definition": "AnalysisEvent",
       "valid": true,
       "payload": {
-        "run_id": "11111111-1111-4111-8111-111111111111",
-        "attempt_id": "22222222-2222-4222-8222-222222222222",
-        "stage_name": "rhythm",
-        "input_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
-        "state": "failed",
-        "manifest_ref": null,
-        "issues": [],
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_payload",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed"
+      }
+    },
+    {
+      "name": "completed_mixed",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          }
+        ],
+        "progress": 5
+      }
+    },
+    {
+      "name": "failed",
+      "definition": "AnalysisEvent",
+      "valid": true,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed",
         "error": {
-          "code": "INPUT_INVALID",
-          "message": "bad input",
-          "retryable": false
+          "code": "AUDIO_ERROR",
+          "message": "Ошибка обработки",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "failed_without_payload",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed"
+      }
+    },
+    {
+      "name": "failed_mixed",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed",
+        "error": {
+          "code": "AUDIO_ERROR",
+          "message": "Ошибка обработки",
+          "retryable": true
         },
-        "started_at": "2026-12-13T10:00:00Z",
-        "finished_at": "2026-12-13T10:01:00Z"
+        "progress": 5
+      }
+    },
+    {
+      "name": "completed_without_validation",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          }
+        ]
       }
     }
   ]
