@@ -1,0 +1,1373 @@
+{
+  "description": "Примеры сообщений и музыкальных структур. UUID, размеры и хеши условные.",
+  "cases": [
+    {
+      "name": "start_command",
+      "definition": "StartCommand",
+      "valid": true,
+      "payload": {
+        "schema_version": "1.0",
+        "command_id": "11111111-1111-4111-8111-111111111111",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "assets/33333333-3333-4333-8333-333333333333/original.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                },
+                {
+                  "string_number": 2,
+                  "open_pitch_midi": 59
+                },
+                {
+                  "string_number": 3,
+                  "open_pitch_midi": 55
+                },
+                {
+                  "string_number": 4,
+                  "open_pitch_midi": 50
+                },
+                {
+                  "string_number": 5,
+                  "open_pitch_midi": 45
+                },
+                {
+                  "string_number": 6,
+                  "open_pitch_midi": 40
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 24
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport",
+              "MusicXML",
+              "DisplayMapping",
+              "ExportBundle"
+            ],
+            "limits": {
+              "max_duration_sec": 420,
+              "max_file_bytes": 50000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "start_unsupported_version",
+      "definition": "StartCommand",
+      "valid": false,
+      "payload": {
+        "schema_version": "0.1",
+        "command_id": "11111111-1111-4111-8111-111111111111",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "assets/33333333-3333-4333-8333-333333333333/original.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                },
+                {
+                  "string_number": 2,
+                  "open_pitch_midi": 59
+                },
+                {
+                  "string_number": 3,
+                  "open_pitch_midi": 55
+                },
+                {
+                  "string_number": 4,
+                  "open_pitch_midi": 50
+                },
+                {
+                  "string_number": 5,
+                  "open_pitch_midi": 45
+                },
+                {
+                  "string_number": 6,
+                  "open_pitch_midi": 40
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 24
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport",
+              "MusicXML",
+              "DisplayMapping",
+              "ExportBundle"
+            ],
+            "limits": {
+              "max_duration_sec": 420,
+              "max_file_bytes": 50000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "strum_unknown_direction",
+      "definition": "StrumEvent",
+      "valid": true,
+      "payload": {
+        "strum_id": "11111111-1111-4111-8111-111111111111",
+        "source_sec": 1.5,
+        "source_part_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "direction": {
+          "state": "unknown",
+          "value": null,
+          "confidence": null
+        },
+        "muted": {
+          "state": "known",
+          "value": false,
+          "confidence": null
+        },
+        "accented": {
+          "state": "unknown",
+          "value": null,
+          "confidence": null
+        },
+        "pattern": {
+          "state": "unknown",
+          "value": null,
+          "confidence": null
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "strum_unknown_not_down",
+      "definition": "StrumEvent",
+      "valid": false,
+      "payload": {
+        "strum_id": "11111111-1111-4111-8111-111111111111",
+        "source_sec": 1.5,
+        "source_part_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "direction": {
+          "state": "unknown",
+          "value": "down",
+          "confidence": null
+        },
+        "muted": {
+          "state": "known",
+          "value": false,
+          "confidence": null
+        },
+        "accented": {
+          "state": "unknown",
+          "value": null,
+          "confidence": null
+        },
+        "pattern": {
+          "state": "unknown",
+          "value": null,
+          "confidence": null
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "layer_not_run",
+      "definition": "StrumLayer",
+      "valid": true,
+      "payload": {
+        "availability": "not_run",
+        "coverage": [],
+        "events": null,
+        "issues": []
+      }
+    },
+    {
+      "name": "layer_available_empty",
+      "definition": "StrumLayer",
+      "valid": true,
+      "payload": {
+        "availability": "available",
+        "coverage": [],
+        "events": [],
+        "issues": []
+      }
+    },
+    {
+      "name": "instrument",
+      "definition": "Instrument",
+      "valid": true,
+      "payload": {
+        "strings": [
+          {
+            "string_number": 1,
+            "open_pitch_midi": 64
+          }
+        ],
+        "capo_fret": 0,
+        "max_fret": 20
+      }
+    },
+    {
+      "name": "instrument_missing_limit",
+      "definition": "Instrument",
+      "valid": false,
+      "payload": {
+        "strings": [
+          {
+            "string_number": 1,
+            "open_pitch_midi": 64
+          }
+        ],
+        "capo_fret": 0
+      }
+    },
+    {
+      "name": "exact_triplet",
+      "definition": "Beat",
+      "valid": true,
+      "payload": {
+        "num": 1,
+        "den": 3
+      }
+    },
+    {
+      "name": "invalid_fraction",
+      "definition": "Beat",
+      "valid": false,
+      "payload": {
+        "num": 1,
+        "den": 0
+      }
+    },
+    {
+      "name": "continuation_without_fingering",
+      "definition": "ScoreNote",
+      "valid": true,
+      "payload": {
+        "score_note_id": "11111111-1111-4111-8111-111111111111",
+        "position": {
+          "measure_id": "11111111-1111-4111-8111-111111111111",
+          "voice_id": "22222222-2222-4222-8222-222222222222",
+          "beat": {
+            "num": 0,
+            "den": 1
+          }
+        },
+        "duration_beats": {
+          "num": 1,
+          "den": 2
+        },
+        "pitch_midi": 64,
+        "selected_span": {
+          "start_sec": 0,
+          "end_sec": 0.5
+        },
+        "attack_kind": "continuation",
+        "tie_group_id": "22222222-2222-4222-8222-222222222222",
+        "tie_previous_id": "22222222-2222-4222-8222-222222222222",
+        "tie_next_id": null,
+        "quantization_error": {
+          "onset_sec": null,
+          "offset_sec": 0
+        },
+        "edit_operation_ids": [],
+        "issues": []
+      }
+    },
+    {
+      "name": "unresolved_fingering",
+      "definition": "UnresolvedFingering",
+      "valid": true,
+      "payload": {
+        "score_note_ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "reason": "budget_exhausted",
+        "candidate_count": 5
+      }
+    },
+    {
+      "name": "progress",
+      "definition": "AnalysisEvent",
+      "valid": true,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress",
+        "progress": 45,
+        "stage": "transcription"
+      }
+    },
+    {
+      "name": "progress_without_payload",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress"
+      }
+    },
+    {
+      "name": "progress_mixed",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "77777777-7777-4777-8777-777777777777",
+        "event_type": "progress",
+        "progress": 45,
+        "stage": "transcription",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "completed",
+      "definition": "AnalysisEvent",
+      "valid": true,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_payload",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed"
+      }
+    },
+    {
+      "name": "completed_mixed",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ],
+        "progress": 5
+      }
+    },
+    {
+      "name": "failed",
+      "definition": "AnalysisEvent",
+      "valid": true,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed",
+        "error": {
+          "code": "AUDIO_ERROR",
+          "message": "Ошибка обработки",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "failed_without_payload",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed"
+      }
+    },
+    {
+      "name": "failed_mixed",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "99999999-9999-4999-8999-999999999999",
+        "event_type": "failed",
+        "error": {
+          "code": "AUDIO_ERROR",
+          "message": "Ошибка обработки",
+          "retryable": true
+        },
+        "progress": 5
+      }
+    },
+    {
+      "name": "completed_without_rhythm",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_validation",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_mapping",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_exports",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_without_musicxml",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "zero_byte_file",
+      "definition": "AnalysisEvent",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "event_id": "88888888-8888-4888-8888-888888888888",
+        "event_type": "completed",
+        "tab_ref": {
+          "artifact_id": "44444444-4444-4444-8444-444444444444",
+          "document_id": "44444444-4444-4444-8444-444444444444",
+          "artifact_type": "tabrevision",
+          "content_type": "application/json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "size_bytes": 1,
+          "contract_type": "TabRevision",
+          "schema_version": "1.0",
+          "storage": {
+            "backend": "minio",
+            "space": "artifacts",
+            "object_key": "jobs/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444.json"
+          }
+        },
+        "artifacts": [
+          {
+            "artifact_id": "55555555-5555-4555-8555-555555555555",
+            "document_id": "55555555-5555-4555-8555-555555555555",
+            "artifact_type": "rhythmanalysis",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 0,
+            "contract_type": "RhythmAnalysis",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/55555555-5555-4555-8555-555555555555.json"
+            }
+          },
+          {
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "document_id": "66666666-6666-4666-8666-666666666666",
+            "artifact_type": "validationreport",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ValidationReport",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/66666666-6666-4666-8666-666666666666.json"
+            }
+          },
+          {
+            "artifact_id": "32a174fb-6d17-5594-b850-2354ada8ed8e",
+            "document_id": "9bf6c5e9-903f-55ab-9c1b-2202ea672d84",
+            "artifact_type": "displaymapping",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "DisplayMapping",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/32a174fb-6d17-5594-b850-2354ada8ed8e.json"
+            }
+          },
+          {
+            "artifact_id": "8b22db1e-50a6-5261-97e8-26911a095ab6",
+            "document_id": "210d299d-b7e2-5edf-9c91-3c96fd1a4028",
+            "artifact_type": "exportbundle",
+            "content_type": "application/json",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": "ExportBundle",
+            "schema_version": "1.0",
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/8b22db1e-50a6-5261-97e8-26911a095ab6.json"
+            }
+          },
+          {
+            "artifact_id": "b5d0a18a-9ad8-5156-8d28-13a108f0f22e",
+            "document_id": null,
+            "artifact_type": "musicxml",
+            "content_type": "application/vnd.recordare.musicxml+xml",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "artifacts",
+              "object_key": "jobs/11111111-1111-4111-8111-111111111111/b5d0a18a-9ad8-5156-8d28-13a108f0f22e.musicxml"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "incomplete_outputs",
+      "definition": "StartCommand",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "command_id": "11111111-1111-4111-8111-111111111111",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "assets/33333333-3333-4333-8333-333333333333/original.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                },
+                {
+                  "string_number": 2,
+                  "open_pitch_midi": 59
+                },
+                {
+                  "string_number": 3,
+                  "open_pitch_midi": 55
+                },
+                {
+                  "string_number": 4,
+                  "open_pitch_midi": 50
+                },
+                {
+                  "string_number": 5,
+                  "open_pitch_midi": 45
+                },
+                {
+                  "string_number": 6,
+                  "open_pitch_midi": 40
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 24
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport",
+              "DisplayMapping",
+              "ExportBundle"
+            ],
+            "limits": {
+              "max_duration_sec": 420,
+              "max_file_bytes": 50000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong_limit",
+      "definition": "StartCommand",
+      "valid": false,
+      "payload": {
+        "schema_version": "1.0",
+        "command_id": "11111111-1111-4111-8111-111111111111",
+        "job_id": "11111111-1111-4111-8111-111111111111",
+        "correlation_id": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-12-13T10:00:00Z",
+        "request": {
+          "input_asset_ref": {
+            "artifact_id": "33333333-3333-4333-8333-333333333333",
+            "document_id": null,
+            "artifact_type": "audio",
+            "content_type": "audio/mpeg",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size_bytes": 1,
+            "contract_type": null,
+            "schema_version": null,
+            "storage": {
+              "backend": "minio",
+              "space": "audio",
+              "object_key": "assets/33333333-3333-4333-8333-333333333333/original.mp3"
+            }
+          },
+          "config": {
+            "pipeline_profile": "mvp_mix",
+            "input_mode": "mix",
+            "instrument": {
+              "strings": [
+                {
+                  "string_number": 1,
+                  "open_pitch_midi": 64
+                },
+                {
+                  "string_number": 2,
+                  "open_pitch_midi": 59
+                },
+                {
+                  "string_number": 3,
+                  "open_pitch_midi": 55
+                },
+                {
+                  "string_number": 4,
+                  "open_pitch_midi": 50
+                },
+                {
+                  "string_number": 5,
+                  "open_pitch_midi": 45
+                },
+                {
+                  "string_number": 6,
+                  "open_pitch_midi": 40
+                }
+              ],
+              "capo_fret": 0,
+              "max_fret": 24
+            },
+            "required_outputs": [
+              "TabRevision",
+              "RhythmAnalysis",
+              "ValidationReport",
+              "MusicXML",
+              "DisplayMapping",
+              "ExportBundle"
+            ],
+            "limits": {
+              "max_duration_sec": 300,
+              "max_file_bytes": 50000000
+            }
+          }
+        }
+      }
+    }
+  ]
+}

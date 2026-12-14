@@ -1,0 +1,4060 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Largo MVP: согласованные музыкальные документы и тренировки",
+  "description": "Итоговые музыкальные документы, тренировки и сообщения RabbitMQ. Идентификатор обработки — job_id в сообщении.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/TabRevisionDocument"
+    },
+    {
+      "$ref": "#/$defs/ChordAnalysisDocument"
+    },
+    {
+      "$ref": "#/$defs/StrumAnalysisDocument"
+    },
+    {
+      "$ref": "#/$defs/TrainingSessionDocument"
+    },
+    {
+      "$ref": "#/$defs/TrainingReportDocument"
+    },
+    {
+      "$ref": "#/$defs/TrainingEventBatch"
+    },
+    {
+      "$ref": "#/$defs/SegmentResults"
+    },
+    {
+      "$ref": "#/$defs/StartCommand"
+    },
+    {
+      "$ref": "#/$defs/DisplayMappingDocument"
+    },
+    {
+      "$ref": "#/$defs/AudioAssetDocument"
+    },
+    {
+      "$ref": "#/$defs/RhythmAnalysisDocument"
+    },
+    {
+      "$ref": "#/$defs/ExportBundleDocument"
+    },
+    {
+      "$ref": "#/$defs/PlaybackBundle"
+    },
+    {
+      "$ref": "#/$defs/ValidationReportDocument"
+    },
+    {
+      "$ref": "#/$defs/AnalysisEvent"
+    }
+  ],
+  "$defs": {
+    "ArtifactRef": {
+      "title": "Largo ArtifactRef v1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "document_id",
+        "artifact_type",
+        "content_type",
+        "sha256",
+        "size_bytes",
+        "contract_type",
+        "schema_version",
+        "storage"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "document_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "artifact_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "content_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "contract_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "space",
+            "object_key"
+          ],
+          "properties": {
+            "backend": {
+              "enum": [
+                "local",
+                "minio"
+              ],
+              "type": "string"
+            },
+            "space": {
+              "enum": [
+                "audio",
+                "artifacts"
+              ],
+              "type": "string"
+            },
+            "object_key": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "EventRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document_id",
+        "event_id"
+      ],
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "Beat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "num",
+        "den"
+      ],
+      "properties": {
+        "num": {
+          "type": "integer"
+        },
+        "den": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "PositiveBeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "num",
+        "den"
+      ],
+      "properties": {
+        "num": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "den": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "SourceSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_sec",
+        "end_sec"
+      ],
+      "properties": {
+        "start_sec": {
+          "type": "number"
+        },
+        "end_sec": {
+          "type": "number"
+        }
+      }
+    },
+    "Confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "kind",
+        "calibration_ref"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "raw_activation",
+            "uncalibrated_score",
+            "probability"
+          ],
+          "type": "string"
+        },
+        "calibration_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "probability",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "calibration_ref": {
+                "$ref": "#/$defs/ArtifactRef"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issue_id",
+        "code",
+        "severity",
+        "message",
+        "event_refs",
+        "source_span",
+        "blocks"
+      ],
+      "properties": {
+        "issue_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "event_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventRef"
+          }
+        },
+        "source_span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceSpan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "StringProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "confidence"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "known",
+            "unknown",
+            "not_applicable"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "known",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "BoolProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "confidence"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "known",
+            "unknown",
+            "not_applicable"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "known",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DirectionProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "value",
+        "confidence"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "known",
+            "unknown",
+            "not_applicable"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "enum": [
+                "down",
+                "up"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "known",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "down",
+                  "up"
+                ],
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Instrument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strings",
+        "capo_fret",
+        "max_fret"
+      ],
+      "properties": {
+        "strings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "string_number",
+              "open_pitch_midi"
+            ],
+            "properties": {
+              "string_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "open_pitch_midi": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "capo_fret": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_fret": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Струна 1 — самая тонкая. open_pitch_midi без каподастра; лад отсчитывается от него. Go проверяет уникальность струн, capo_fret <= max_fret и capo_fret + fret <= max_fret. open_note вычисляет интерфейс."
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "producer",
+        "implementation_version",
+        "code_revision",
+        "config_sha256"
+      ],
+      "properties": {
+        "producer": {
+          "type": "string"
+        },
+        "implementation_version": {
+          "type": "string"
+        },
+        "code_revision": {
+          "type": "string"
+        },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      }
+    },
+    "ChordEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chord_id",
+        "source_span",
+        "scope",
+        "symbol",
+        "inversion",
+        "source_part_ids",
+        "issues"
+      ],
+      "properties": {
+        "chord_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_span": {
+          "$ref": "#/$defs/SourceSpan"
+        },
+        "scope": {
+          "enum": [
+            "guitar",
+            "accompaniment"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "$ref": "#/$defs/StringProperty"
+        },
+        "inversion": {
+          "$ref": "#/$defs/StringProperty"
+        },
+        "source_part_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "StrumEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strum_id",
+        "source_sec",
+        "source_part_ids",
+        "direction",
+        "muted",
+        "accented",
+        "pattern",
+        "issues"
+      ],
+      "properties": {
+        "strum_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_sec": {
+          "type": "number"
+        },
+        "source_part_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "direction": {
+          "$ref": "#/$defs/DirectionProperty"
+        },
+        "muted": {
+          "$ref": "#/$defs/BoolProperty"
+        },
+        "accented": {
+          "$ref": "#/$defs/BoolProperty"
+        },
+        "pattern": {
+          "$ref": "#/$defs/StringProperty"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "ChordLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "coverage",
+        "events",
+        "issues"
+      ],
+      "properties": {
+        "availability": {
+          "enum": [
+            "available",
+            "not_run",
+            "unsupported",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          }
+        },
+        "events": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ChordEvent"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "available",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ChordEvent"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "events": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ChordAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_asset_id",
+        "rhythm_revision",
+        "selection_revision",
+        "layer"
+      ],
+      "properties": {
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rhythm_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selection_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "layer": {
+          "$ref": "#/$defs/ChordLayer"
+        }
+      }
+    },
+    "StrumLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "coverage",
+        "events",
+        "issues"
+      ],
+      "properties": {
+        "availability": {
+          "enum": [
+            "available",
+            "not_run",
+            "unsupported",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          }
+        },
+        "events": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/StrumEvent"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "available",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StrumEvent"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "events": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StrumAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_asset_id",
+        "rhythm_revision",
+        "selection_revision",
+        "layer"
+      ],
+      "properties": {
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rhythm_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selection_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "layer": {
+          "$ref": "#/$defs/StrumLayer"
+        }
+      }
+    },
+    "ScorePosition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measure_id",
+        "voice_id",
+        "beat"
+      ],
+      "properties": {
+        "measure_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "voice_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "beat": {
+          "$ref": "#/$defs/Beat"
+        }
+      }
+    },
+    "ScoreMeasure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measure_id",
+        "number",
+        "start_quarter",
+        "duration_beats",
+        "numerator",
+        "denominator",
+        "is_pickup"
+      ],
+      "properties": {
+        "measure_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start_quarter": {
+          "$ref": "#/$defs/Beat"
+        },
+        "duration_beats": {
+          "$ref": "#/$defs/PositiveBeat"
+        },
+        "numerator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "is_pickup": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ScoreNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score_note_id",
+        "position",
+        "duration_beats",
+        "pitch_midi",
+        "selected_span",
+        "attack_kind",
+        "tie_group_id",
+        "tie_previous_id",
+        "tie_next_id",
+        "quantization_error",
+        "edit_operation_ids",
+        "issues"
+      ],
+      "properties": {
+        "score_note_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position": {
+          "$ref": "#/$defs/ScorePosition"
+        },
+        "duration_beats": {
+          "$ref": "#/$defs/PositiveBeat"
+        },
+        "pitch_midi": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "selected_span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceSpan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attack_kind": {
+          "enum": [
+            "attack",
+            "continuation",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "tie_group_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tie_previous_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tie_next_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantization_error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "onset_sec",
+            "offset_sec"
+          ],
+          "properties": {
+            "onset_sec": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "offset_sec": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "edit_operation_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "ScoreDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score_revision",
+        "rhythm_ref",
+        "measures",
+        "voices",
+        "notes",
+        "rests",
+        "chord_positions",
+        "strum_positions",
+        "annotation_positions",
+        "issues"
+      ],
+      "properties": {
+        "score_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rhythm_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScoreMeasure"
+          }
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "voice_id",
+              "label"
+            ],
+            "properties": {
+              "voice_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScoreNote"
+          }
+        },
+        "rests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rest_id",
+              "position",
+              "duration_beats"
+            ],
+            "properties": {
+              "rest_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "position": {
+                "$ref": "#/$defs/ScorePosition"
+              },
+              "duration_beats": {
+                "$ref": "#/$defs/PositiveBeat"
+              }
+            }
+          }
+        },
+        "chord_positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "chord",
+              "position",
+              "duration_beats"
+            ],
+            "properties": {
+              "chord": {
+                "$ref": "#/$defs/EventRef"
+              },
+              "position": {
+                "$ref": "#/$defs/ScorePosition"
+              },
+              "duration_beats": {
+                "$ref": "#/$defs/PositiveBeat"
+              }
+            }
+          }
+        },
+        "strum_positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "strum",
+              "position"
+            ],
+            "properties": {
+              "strum": {
+                "$ref": "#/$defs/EventRef"
+              },
+              "position": {
+                "$ref": "#/$defs/ScorePosition"
+              }
+            }
+          }
+        },
+        "annotation_positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event",
+              "position",
+              "duration_beats"
+            ],
+            "properties": {
+              "event": {
+                "$ref": "#/$defs/EventRef"
+              },
+              "position": {
+                "$ref": "#/$defs/ScorePosition"
+              },
+              "duration_beats": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PositiveBeat"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "FingeringAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score_note_id",
+        "string_number",
+        "fret",
+        "finger",
+        "barre_id"
+      ],
+      "properties": {
+        "score_note_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "string_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fret": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finger": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "barre_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "UnresolvedFingering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score_note_ids",
+        "reason",
+        "candidate_count"
+      ],
+      "properties": {
+        "score_note_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "reason": {
+          "enum": [
+            "no_position",
+            "holding_conflict",
+            "budget_exhausted"
+          ],
+          "type": "string"
+        },
+        "candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "EvaluationPermission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "property",
+        "allowed",
+        "reason_code"
+      ],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/EventRef"
+        },
+        "property": {
+          "enum": [
+            "attack",
+            "pitch",
+            "hold",
+            "harmony",
+            "strum_direction",
+            "muting",
+            "accent"
+          ],
+          "type": "string"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      }
+    },
+    "TabRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "parent_revision_id",
+        "rhythm_ref",
+        "instrument",
+        "score_snapshot",
+        "assignments",
+        "unresolved",
+        "annotation_snapshot",
+        "edit_operation_ids",
+        "content_origin",
+        "evaluation_mask",
+        "structural_state",
+        "review_state",
+        "validation_ref"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rhythm_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "score_snapshot": {
+          "$ref": "#/$defs/ScoreDraft"
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FingeringAssignment"
+          }
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnresolvedFingering"
+          }
+        },
+        "annotation_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chords",
+            "strums"
+          ],
+          "properties": {
+            "chords": {
+              "$ref": "#/$defs/ChordLayer"
+            },
+            "strums": {
+              "$ref": "#/$defs/StrumLayer"
+            }
+          }
+        },
+        "edit_operation_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "content_origin": {
+          "enum": [
+            "transcription",
+            "arrangement"
+          ],
+          "type": "string"
+        },
+        "evaluation_mask": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvaluationPermission"
+          }
+        },
+        "structural_state": {
+          "enum": [
+            "unchecked",
+            "valid",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        "review_state": {
+          "enum": [
+            "content_unverified",
+            "needs_review",
+            "reviewed"
+          ],
+          "type": "string"
+        },
+        "validation_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        }
+      }
+    },
+    "CalibrationProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calibration_id",
+        "device_route_key",
+        "sample_rate_hz",
+        "method",
+        "offset_sec",
+        "uncertainty_sec",
+        "measured_at",
+        "usable",
+        "issues"
+      ],
+      "properties": {
+        "calibration_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "device_route_key": {
+          "type": "string"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "method": {
+          "enum": [
+            "loopback",
+            "acoustic",
+            "manual"
+          ],
+          "type": "string"
+        },
+        "offset_sec": {
+          "type": "number"
+        },
+        "uncertainty_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "usable": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "PlaybackSegment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segment_id",
+        "pass_index",
+        "source_start_sec",
+        "source_end_sec",
+        "context_start_sec",
+        "speed",
+        "processing_delay_sec"
+      ],
+      "properties": {
+        "segment_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pass_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_start_sec": {
+          "type": "number"
+        },
+        "source_end_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context_start_sec": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "processing_delay_sec": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "ClockMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stream_id",
+        "sample_rate_hz",
+        "points",
+        "uncertainty_sec"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sample_index",
+              "context_sec"
+            ],
+            "properties": {
+              "sample_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "context_sec": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "uncertainty_sec": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "TrainingRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_measure_id",
+        "from_beat",
+        "to_measure_id",
+        "to_beat"
+      ],
+      "properties": {
+        "from_measure_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from_beat": {
+          "$ref": "#/$defs/Beat"
+        },
+        "to_measure_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "to_beat": {
+          "$ref": "#/$defs/Beat"
+        }
+      }
+    },
+    "TrainingSessionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "tab_id",
+        "revision_id",
+        "range",
+        "mode",
+        "detector_version",
+        "matcher_version",
+        "scorer_version",
+        "calibration",
+        "playback_segments",
+        "clock_mapping",
+        "capabilities",
+        "policy_ref",
+        "started_at",
+        "finished_at"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tab_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "range": {
+          "$ref": "#/$defs/TrainingRange"
+        },
+        "mode": {
+          "enum": [
+            "backing",
+            "free_tempo"
+          ],
+          "type": "string"
+        },
+        "detector_version": {
+          "type": "string"
+        },
+        "matcher_version": {
+          "type": "string"
+        },
+        "scorer_version": {
+          "type": "string"
+        },
+        "calibration": {
+          "$ref": "#/$defs/CalibrationProfile"
+        },
+        "playback_segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlaybackSegment"
+          }
+        },
+        "clock_mapping": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClockMapping"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "policy_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ExpectedOccurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected_occurrence_id",
+        "score_note_id",
+        "pass_index",
+        "playback_segment_id",
+        "expected_source_sec",
+        "expected_session_sec"
+      ],
+      "properties": {
+        "expected_occurrence_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "score_note_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "pass_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "playback_segment_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_source_sec": {
+          "type": "number"
+        },
+        "expected_session_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PerformanceObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_id",
+        "stream_id",
+        "sample_start",
+        "sample_end",
+        "detector_mode",
+        "attack",
+        "voicing",
+        "pitches",
+        "harmony",
+        "quality_issues",
+        "state"
+      ],
+      "properties": {
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stream_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sample_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sample_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detector_mode": {
+          "type": "string"
+        },
+        "attack": {
+          "$ref": "#/$defs/BoolProperty"
+        },
+        "voicing": {
+          "$ref": "#/$defs/BoolProperty"
+        },
+        "pitches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "midi",
+              "confidence"
+            ],
+            "properties": {
+              "midi": {
+                "type": "number"
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Confidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "harmony": {
+          "$ref": "#/$defs/StringProperty"
+        },
+        "quality_issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "final"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "MatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_id",
+        "expected_occurrence_id",
+        "score_note_id",
+        "performance_observation_ids",
+        "relation",
+        "timing_deviation_sec",
+        "alignment_offset_sec",
+        "state",
+        "issues"
+      ],
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_occurrence_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score_note_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "performance_observation_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "relation": {
+          "enum": [
+            "matched",
+            "missed",
+            "extra",
+            "uncertain"
+          ],
+          "type": "string"
+        },
+        "timing_deviation_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alignment_offset_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "final"
+          ],
+          "type": "string"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      },
+      "description": "timing_deviation_sec = исправленное время исполнения минус ожидаемое время той же попытки; положительное значение — опоздание. Общая шкала учитывает clock_mapping, calibration и playback_segments; время готовности распознавания не используется.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "relation": {
+                "enum": [
+                  "matched",
+                  "missed"
+                ],
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "expected_occurrence_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "score_note_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PropertyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result_id",
+        "expected_occurrence_id",
+        "match_id",
+        "property",
+        "state",
+        "error_kind",
+        "measured_value",
+        "unit",
+        "reason_code"
+      ],
+      "properties": {
+        "result_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_occurrence_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "match_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "property": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "correct",
+            "error",
+            "uncertain",
+            "excluded",
+            "not_supported"
+          ],
+          "type": "string"
+        },
+        "error_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measured_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      },
+      "description": "Независимая оценка одного свойства. Для измерения отклонения атаки measured_value задано в секундах, unit=sec; источник — MatchResult по match_id. Ошибки высоты и времени не вытесняют друг друга.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "property": {
+                "const": "attack",
+                "type": "string"
+              },
+              "measured_value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "property",
+              "measured_value"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "sec",
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PropertyAggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property",
+        "candidate_count",
+        "correct",
+        "errors",
+        "uncertain",
+        "excluded",
+        "unsupported",
+        "denominator",
+        "accuracy",
+        "coverage"
+      ],
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "correct": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncertain": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accuracy": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "denominator": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "accuracy": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "accuracy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "candidate_count": {
+                "const": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "coverage": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "coverage": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TrainingReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "report_id",
+        "session_id",
+        "revision_id",
+        "origin",
+        "parent_report_id",
+        "results",
+        "aggregates",
+        "formula_version",
+        "input_batch_ids",
+        "issues"
+      ],
+      "properties": {
+        "report_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "origin": {
+          "enum": [
+            "client",
+            "rescore",
+            "retranscribe"
+          ],
+          "type": "string"
+        },
+        "parent_report_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyResult"
+          }
+        },
+        "aggregates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyAggregate"
+          }
+        },
+        "formula_version": {
+          "type": "string"
+        },
+        "input_batch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "SegmentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segment_index",
+        "range",
+        "aggregates"
+      ],
+      "properties": {
+        "segment_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "range": {
+          "$ref": "#/$defs/TrainingRange"
+        },
+        "aggregates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyAggregate"
+          }
+        }
+      }
+    },
+    "SegmentResults": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SegmentResult"
+      },
+      "description": "Производное представление TrainingReport по полуоткрытым областям. Те же PropertyResult и формулы; самостоятельной классификации по нотам нет."
+    },
+    "TabRevisionDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "TabRevision",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/TabRevision"
+        }
+      }
+    },
+    "ChordAnalysisDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ChordAnalysis",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ChordAnalysis"
+        }
+      }
+    },
+    "StrumAnalysisDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "StrumAnalysis",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/StrumAnalysis"
+        }
+      }
+    },
+    "TrainingSessionDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "TrainingSession",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/TrainingSessionData"
+        }
+      }
+    },
+    "TrainingReportDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "TrainingReport",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/TrainingReport"
+        }
+      }
+    },
+    "TrainingEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TrainingObservationEvent"
+        },
+        {
+          "$ref": "#/$defs/TrainingOccurrenceEvent"
+        },
+        {
+          "$ref": "#/$defs/TrainingMatchEvent"
+        },
+        {
+          "$ref": "#/$defs/TrainingPropertyResultEvent"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+          "observation": "#/$defs/TrainingObservationEvent",
+          "occurrence": "#/$defs/TrainingOccurrenceEvent",
+          "match": "#/$defs/TrainingMatchEvent",
+          "property_result": "#/$defs/TrainingPropertyResultEvent"
+        }
+      }
+    },
+    "TrainingEventBatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch_id",
+        "sequence_start",
+        "sequence_end",
+        "events"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_start": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sequence_end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrainingEvent"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "BatchReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch_id",
+        "accepted_through",
+        "missing_ranges"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accepted_through": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_ranges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MissingRange"
+          }
+        }
+      }
+    },
+    "FinalizeTrainingRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "final_sequence_number",
+        "report"
+      ],
+      "properties": {
+        "session": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/TrainingSessionDocument"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "finished_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "final_sequence_number": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "report": {
+          "$ref": "#/$defs/TrainingReportDocument"
+        }
+      }
+    },
+    "TimeTransform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "points",
+        "valid_local_span"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "identity",
+            "piecewise_linear"
+          ],
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "local_sec",
+              "source_sec"
+            ],
+            "properties": {
+              "local_sec": {
+                "type": "number"
+              },
+              "source_sec": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "valid_local_span": {
+          "$ref": "#/$defs/SourceSpan"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "identity",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "points": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "points": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AudioAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "file_ref",
+        "format",
+        "sample_rate_hz",
+        "sample_count",
+        "channels",
+        "source_asset_id",
+        "time_transform",
+        "gain_multiplier"
+      ],
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "file_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "format": {
+          "type": "string"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "time_transform": {
+          "$ref": "#/$defs/TimeTransform"
+        },
+        "gain_multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "AudioAssetDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "AudioAsset",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/AudioAsset"
+        }
+      }
+    },
+    "GenerationConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pipeline_profile",
+        "input_mode",
+        "instrument",
+        "required_outputs",
+        "limits"
+      ],
+      "properties": {
+        "pipeline_profile": {
+          "enum": [
+            "baseline_solo",
+            "mvp_solo",
+            "mvp_mix"
+          ],
+          "type": "string"
+        },
+        "input_mode": {
+          "enum": [
+            "solo",
+            "mix"
+          ],
+          "type": "string"
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "required_outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "const": "TabRevision",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "RhythmAnalysis",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "ValidationReport",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "MusicXML",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "DisplayMapping",
+                "type": "string"
+              }
+            },
+            {
+              "contains": {
+                "const": "ExportBundle",
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_duration_sec",
+            "max_file_bytes"
+          ],
+          "properties": {
+            "max_duration_sec": {
+              "type": "integer",
+              "const": 420
+            },
+            "max_file_bytes": {
+              "type": "integer",
+              "const": 50000000
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "pipeline_profile": {
+                "const": "mvp_mix",
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input_mode": {
+                "const": "mix",
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "input_mode": {
+                "const": "solo",
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "GenerationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_asset_ref",
+        "config"
+      ],
+      "properties": {
+        "input_asset_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "config": {
+          "$ref": "#/$defs/GenerationConfig"
+        }
+      }
+    },
+    "RhythmHypothesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "beats",
+        "downbeat_ids",
+        "meter_segments",
+        "time_map",
+        "tempo_segments",
+        "coverage",
+        "issues"
+      ],
+      "properties": {
+        "hypothesis_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "beat_id",
+              "source_sec",
+              "quarter_position",
+              "confidence"
+            ],
+            "properties": {
+              "beat_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "source_sec": {
+                "type": "number"
+              },
+              "quarter_position": {
+                "$ref": "#/$defs/Beat"
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Confidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "downbeat_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "meter_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_quarter",
+              "end_quarter",
+              "numerator",
+              "denominator",
+              "origin"
+            ],
+            "properties": {
+              "start_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "end_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "numerator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "origin": {
+                "enum": [
+                  "assumed",
+                  "detected",
+                  "manual",
+                  "reference"
+                ],
+                "type": "string"
+              }
+            }
+          }
+        },
+        "time_map": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "interpolation",
+            "points",
+            "extrapolated_spans"
+          ],
+          "properties": {
+            "interpolation": {
+              "const": "piecewise_linear",
+              "type": "string"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_sec",
+                  "quarter_position"
+                ],
+                "properties": {
+                  "source_sec": {
+                    "type": "number"
+                  },
+                  "quarter_position": {
+                    "$ref": "#/$defs/Beat"
+                  }
+                }
+              },
+              "minItems": 2
+            },
+            "extrapolated_spans": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceSpan"
+              }
+            }
+          }
+        },
+        "tempo_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_quarter",
+              "end_quarter",
+              "quarter_bpm"
+            ],
+            "properties": {
+              "start_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "end_quarter": {
+                "$ref": "#/$defs/Beat"
+              },
+              "quarter_bpm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        }
+      }
+    },
+    "RhythmAnalysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rhythm_revision",
+        "source_asset_id",
+        "selected_hypothesis_id",
+        "hypotheses"
+      ],
+      "properties": {
+        "rhythm_revision": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source_asset_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selected_hypothesis_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RhythmHypothesis"
+          },
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
+    },
+    "RhythmAnalysisDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "RhythmAnalysis",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/RhythmAnalysis"
+        }
+      }
+    },
+    "ValidationReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "checks",
+        "issues",
+        "allowed_exports",
+        "structural_state"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_name",
+              "passed",
+              "issue_ids"
+            ],
+            "properties": {
+              "check_name": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "issue_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          }
+        },
+        "allowed_exports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "structural_state": {
+          "enum": [
+            "unchecked",
+            "valid",
+            "invalid"
+          ],
+          "type": "string"
+        }
+      }
+    },
+    "ValidationReportDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ValidationReport",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ValidationReport"
+        }
+      }
+    },
+    "ExportBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "tab_revision_ref",
+        "items",
+        "display_mapping_ref",
+        "exporter_version"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tab_revision_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "format",
+              "state",
+              "artifact_ref",
+              "losses"
+            ],
+            "properties": {
+              "format": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "available",
+                  "unsupported",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "artifact_ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ArtifactRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "losses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Issue"
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "available",
+                      "type": "string"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "artifact_ref": {
+                      "$ref": "#/$defs/ArtifactRef"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "artifact_ref": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "display_mapping_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "exporter_version": {
+          "type": "string"
+        }
+      }
+    },
+    "ExportBundleDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "ExportBundle",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/ExportBundle"
+        }
+      }
+    },
+    "DisplayMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision_id",
+        "display_artifact_ref",
+        "importer",
+        "entries"
+      ],
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_artifact_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "importer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "score_note_id",
+              "external_address"
+            ],
+            "properties": {
+              "score_note_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "external_address": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "DisplayMappingDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_type",
+        "schema_version",
+        "document_id",
+        "created_at",
+        "provenance",
+        "data"
+      ],
+      "properties": {
+        "contract_type": {
+          "const": "DisplayMapping",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "data": {
+          "$ref": "#/$defs/DisplayMapping"
+        }
+      }
+    },
+    "PlaybackBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "rhythm",
+        "display_mapping",
+        "audio_items",
+        "downloads",
+        "available_modes"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/TabRevisionDocument"
+        },
+        "rhythm": {
+          "$ref": "#/$defs/RhythmAnalysisDocument"
+        },
+        "display_mapping": {
+          "$ref": "#/$defs/DisplayMappingDocument"
+        },
+        "audio_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "asset_id",
+              "role",
+              "instrument_class",
+              "source_part_ids",
+              "artifact_id",
+              "audio_asset"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "role": {
+                "enum": [
+                  "source",
+                  "stem"
+                ],
+                "type": "string"
+              },
+              "instrument_class": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source_part_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "artifact_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "audio_asset": {
+                "$ref": "#/$defs/AudioAssetDocument"
+              }
+            }
+          }
+        },
+        "downloads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "artifact_id",
+              "url",
+              "expires_at"
+            ],
+            "properties": {
+              "artifact_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "available_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProcessingError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "StartCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "command_id",
+        "job_id",
+        "correlation_id",
+        "created_at",
+        "request"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "command_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "request": {
+          "$ref": "#/$defs/GenerationRequest"
+        }
+      }
+    },
+    "AnalysisEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event_id",
+        "job_id",
+        "correlation_id",
+        "event_type",
+        "created_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "event_type": {
+          "enum": [
+            "progress",
+            "completed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "progress": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "tab_ref": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "properties": {
+                "contract_type": {
+                  "const": "TabRevision",
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "minItems": 5,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "RhythmAnalysis",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "ValidationReport",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "DisplayMapping",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "contract_type"
+                ],
+                "properties": {
+                  "contract_type": {
+                    "const": "ExportBundle",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "artifact_type"
+                ],
+                "properties": {
+                  "artifact_type": {
+                    "const": "musicxml",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "error": {
+          "$ref": "#/$defs/ProcessingError"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "event_type": {
+              "const": "progress",
+              "type": "string"
+            },
+            "artifacts": {
+              "not": {}
+            },
+            "error": {
+              "not": {}
+            },
+            "tab_ref": {
+              "not": {}
+            }
+          },
+          "required": [
+            "progress"
+          ]
+        },
+        {
+          "properties": {
+            "event_type": {
+              "const": "completed",
+              "type": "string"
+            },
+            "error": {
+              "not": {}
+            },
+            "progress": {
+              "not": {}
+            },
+            "stage": {
+              "not": {}
+            }
+          },
+          "required": [
+            "tab_ref",
+            "artifacts"
+          ]
+        },
+        {
+          "properties": {
+            "event_type": {
+              "const": "failed",
+              "type": "string"
+            },
+            "artifacts": {
+              "not": {}
+            },
+            "progress": {
+              "not": {}
+            },
+            "stage": {
+              "not": {}
+            },
+            "tab_ref": {
+              "not": {}
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "MissingRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TrainingObservationEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "observation",
+          "type": "string",
+          "enum": [
+            "observation"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/PerformanceObservation"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingOccurrenceEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "occurrence",
+          "type": "string",
+          "enum": [
+            "occurrence"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/ExpectedOccurrence"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingMatchEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "match",
+          "type": "string",
+          "enum": [
+            "match"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/MatchResult"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "TrainingPropertyResultEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sequence_number",
+        "type",
+        "payload",
+        "supersedes_event_id"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "const": "property_result",
+          "type": "string",
+          "enum": [
+            "property_result"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/PropertyResult"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
